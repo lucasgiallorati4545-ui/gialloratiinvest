@@ -327,7 +327,18 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
   /* Phones: a bottom sheet that slides up, no fade, like an iOS sheet. */
   .trade[open] { animation: sheet-in 500ms var(--ease-out) both; }
   .trade.closing { animation: sheet-out 280ms cubic-bezier(0.32, 0, 0.67, 0) both; }
-  .trade.closing::backdrop { animation-duration: 280ms; }
+  /* Phones only: the background also blurs, fading in and out with the darkening. */
+  .trade::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .trade[open]::backdrop { animation-name: veil-in-blur; animation-duration: 500ms; }
+  .trade.closing::backdrop { animation-name: veil-out-blur; animation-duration: 280ms; }
+  @keyframes veil-in-blur {
+    from { background: rgba(10, 6, 20, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+    to { background: rgba(10, 6, 20, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  }
+  @keyframes veil-out-blur {
+    from { background: rgba(10, 6, 20, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+    to { background: rgba(10, 6, 20, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
+  }
   @keyframes sheet-in { from { transform: translateY(100%); } to { transform: none; } }
   @keyframes sheet-out { from { transform: none; } to { transform: translateY(100%); } }
 }
