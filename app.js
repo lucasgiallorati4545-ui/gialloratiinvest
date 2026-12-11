@@ -5,7 +5,7 @@
   var view = document.getElementById("view");
   var DAY = 86400000;
   var TFS = ["1D", "5D", "1M", "6M", "YTD", "1Y"];
-  var SECTOR_COLORS = { Business: "#6001d2", School: "#a35cff", Scouts: "#5b636a", Hobbies: "#c9b6ea" };
+  var SECTOR_COLORS = {};
   // Chart colors follow the CSS theme variables, so charts redraw correctly in dark mode.
   var C = {};
   function syncColors() {
@@ -13,6 +13,9 @@
     function v(n, d) { return (cs.getPropertyValue(n) || "").trim() || d; }
     C.line = v("--line", "#e0e4e9"); C.dim = v("--dim", "#5b636a"); C.text = v("--text", "#1d2228"); C.bg = v("--bg", "#ffffff");
     C.navy = v("--purple", "#6001d2"); C.walnut = v("--purple2", "#7e1fff"); C.green = v("--green", "#008a00"); C.red = v("--red", "#d60a22");
+    var dark = document.documentElement.getAttribute("data-theme") === "dark";
+    SECTOR_COLORS = dark ? { Business: "#b48cff", School: "#7c4dff", Scouts: "#9aa4ae", Hobbies: "#e2d4ff" }
+                         : { Business: "#6001d2", School: "#a35cff", Scouts: "#5b636a", Hobbies: "#c9b6ea" };
   }
   syncColors();
   var ACCT = window.LSX_ACCT && window.LSX_ACCT.enabled() ? window.LSX_ACCT : null;
@@ -283,12 +286,12 @@
       return '<tr class="click" data-href="' + qhref(p.s) + '"><td class="l"><b>' + esc(p.s) + '</b> <span style="color:' + C.dim + ';font-family:var(--serif)">' + (st ? esc(st.t.name) : "") + '</span></td><td class="l serif">' + esc(p.sector) + "</td><td>" + (st ? n2(st.last) : "") + '</td><td class="' + cls(p.day) + '">' + pctStr(p.day) + "</td><td>" + p.weight.toFixed(1) + '%</td><td class="' + cls(p.pnl) + '">' + pctStr(p.pnl) + "</td></tr>";
     }).join("");
     return '<div class="stack2"><div class="cap-head"><div><h1>Lucas Capital</h1><div class="sub">Portfolio &middot; As of ' + esc(D.asOf) + '</div></div><div class="cap-stats"><div><div class="label">Fund value (index pts)</div><div class="v">' + n2(last.v) + '</div></div><div><div class="label">Total return</div><div class="v ' + cls(f.pnl) + '">' + pctStr(f.pnl) + "</div></div></div></div>" +
-      '<div class="tw"><div class="h2">Holdings</div><table><thead><tr><th class="l">Symbol</th><th class="l">Sector</th><th>Price</th><th>Day %</th><th>Weight</th><th>Unrealized P&amp;L %</th></tr></thead><tbody>' + holdings + "</tbody></table></div>" +
-      '<div class="three"><div><div class="h2" style="margin-bottom:4px">Allocation by sector</div>' + sectors.map(function (p) { return '<div class="alloc"><span>' + p.label + '</span><div class="b"><div style="width:' + ((p.value / total) * 100) + "%;background:" + (SECTOR_COLORS[p.label] || C.dim) + '"></div></div><span class="pc">' + ((p.value / total) * 100).toFixed(1) + "%</span></div>"; }).join("") + "</div>" +
-      '<div><div class="h2" style="margin-bottom:4px">Risk stats</div><div class="risk"><span>Sharpe ratio</span><b>' + f.risk.sharpe.toFixed(2) + '</b></div><div class="risk"><span>Volatility (ann.)</span><b>' + f.risk.volatility.toFixed(1) + '%</b></div><div class="risk"><span>Max drawdown</span><b class="down">' + f.risk.maxDrawdown.toFixed(1) + '%</b></div><div class="note" style="margin-top:6px">Illustrative figures.</div></div>' +
-      '<div><div class="h2" style="margin-bottom:8px">Order book</div>' + D.orderBook.map(function (o) { return '<div class="book"><span>' + esc(o.k) + '</span><div class="b"><div style="width:' + o.w + "%;background:" + (o.k === "Confirmed" ? C.navy : o.k === "Pending" ? C.walnut : "#9a9486") + '"></div></div></div>'; }).join("") + '<div class="note" style="margin-top:8px">Relative size only.</div></div></div>' +
-      '<div style="border-top:1px solid var(--rule);padding-top:12px"><div class="label" style="padding-bottom:4px">Fund value vs benchmark</div><div class="note" style="margin:0 0 6px">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
-      '<div class="letter"><h2>Q4 2026 Investor Letter</h2><div class="by">Lucas Giallorati, Fund Manager</div><div class="body"><p>Dear shareholders (yes, that includes the family group chat),</p><p>Lucas Capital wrapped the quarter with its flagship business holding still doing the heavy lifting. The order book has a healthy mix of confirmed work and fresh interest, and management remains cautiously optimistic and fully caffeinated.</p><p>On the Scouts front, the Eagle countdown is ticking, and management plans to use every remaining day wisely.</p><p style="margin:0">School holdings are holding steady. We\'ll report back when the next results come in. As always, past performance is no guarantee of future homework.</p></div></div></div>';
+      '<div><div class="h2">Holdings</div><div class="tw"><table><thead><tr><th class="l">Symbol</th><th class="l">Sector</th><th>Price</th><th>Day %</th><th>Weight</th><th>Unrealized P&amp;L %</th></tr></thead><tbody>' + holdings + "</tbody></table></div></div>" +
+      '<div class="three"><div><div class="h2">Allocation by sector</div>' + sectors.map(function (p) { return '<div class="alloc"><span>' + p.label + '</span><div class="b"><div style="width:' + ((p.value / total) * 100) + "%;background:" + (SECTOR_COLORS[p.label] || C.dim) + '"></div></div><span class="pc">' + ((p.value / total) * 100).toFixed(1) + "%</span></div>"; }).join("") + "</div>" +
+      '<div><div class="h2">Risk stats</div><div class="risk"><span>Sharpe ratio</span><b>' + f.risk.sharpe.toFixed(2) + '</b></div><div class="risk"><span>Volatility (ann.)</span><b>' + f.risk.volatility.toFixed(1) + '%</b></div><div class="risk"><span>Max drawdown</span><b class="down">' + (f.risk.maxDrawdown < 0 ? "\u2212" : "") + Math.abs(f.risk.maxDrawdown).toFixed(1) + '%</b></div><div class="note">Illustrative figures.</div></div>' +
+      '<div><div class="h2">Order book</div>' + D.orderBook.map(function (o) { return '<div class="book"><span>' + esc(o.k) + '</span><div class="b"><div style="width:' + o.w + "%;background:" + (o.k === "Confirmed" ? C.navy : o.k === "Pending" ? C.walnut : C.dim) + '"></div></div></div>'; }).join("") + '<div class="note">Relative size only.</div></div></div>' +
+      '<div class="cap-bottom"><div class="cap-chart"><div class="h2">Fund value vs benchmark</div><div class="note cap-note">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
+      '<div class="letter"><h2>Q4 2026 Investor Letter</h2><div class="by">Lucas Giallorati, Fund Manager</div><div class="body"><p>Dear shareholders (yes, that includes the family group chat),</p><p>Lucas Capital wrapped the quarter with its flagship business holding still doing the heavy lifting. The order book has a healthy mix of confirmed work and fresh interest, and management remains cautiously optimistic and fully caffeinated.</p><p>On the Scouts front, the Eagle countdown is ticking, and management plans to use every remaining day wisely.</p><p style="margin:0">School holdings are holding steady. We\'ll report back when the next results come in. As always, past performance is no guarantee of future homework.</p></div></div></div></div>';
   }
 
   // ---------- accounts: portfolio, leaderboard, players ----------

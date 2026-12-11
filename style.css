@@ -190,23 +190,33 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--soft); }
 .notice { border: 1px solid var(--purple-line); background: var(--purple-soft); border-radius: 10px; padding: 12px 16px; }
 .notice b { display: block; } .notice div { color: var(--dim); font-size: 13px; margin-top: 4px; }
 .how { line-height: 1.6; font-size: 14px; } .how p { margin: 0 0 6px; }
-.stack2 { display: grid; gap: 28px; }
+.stack2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+.stack2 > * { min-width: 0; }
 .cap-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .cap-head .sub { color: var(--dim); font-size: 13px; margin-top: 4px; }
 .cap-stats { display: flex; gap: 32px; }
 .cap-stats .v { font-size: 28px; font-weight: 700; }
-.cap-stats .label { font-size: 12px; font-weight: 400; color: var(--dim); }
-.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; padding-top: 4px; }
-.three > div { min-width: 0; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.alloc { display: grid; grid-template-columns: 78px 1fr 52px; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
-.alloc .b { height: 9px; border-radius: 5px; overflow: hidden; } .alloc .b > div { height: 100%; }
-.alloc .pc { text-align: right; font-variant-numeric: tabular-nums; }
-.risk { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line); } .risk span { color: var(--dim); }
-.book { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 6px; } .book span { color: var(--dim); }
-.book .b { height: 9px; border-radius: 5px; overflow: hidden; } .book .b > div { height: 100%; }
-.letter { border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; max-width: 720px; }
-.letter h2 { font-size: 22px; font-weight: 700; margin: 0; }
-.letter .by { font-size: 12px; color: var(--dim); margin-bottom: 8px; }
+.cap-stats .label { font-size: 12.5px; font-weight: 400; color: var(--dim); }
+.cap-stats .v { line-height: 1.15; margin-top: 2px; }
+.three { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+/* The three cards share one rhythm: same heading gap, 13px rows, 36px row height. */
+.three > div { min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 14px; display: flex; flex-direction: column; }
+.three .h2 { margin-bottom: 4px; }
+.three .note { margin-top: 10px; }
+.alloc, .risk, .book { min-height: 36px; font-size: 13px; }
+.alloc { display: grid; grid-template-columns: 78px 1fr 48px; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); }
+.alloc .pc { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.risk { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); } .risk span { color: var(--dim); }
+.book { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); } .book span { color: var(--dim); }
+/* Bars sit on a faint track so small values still read as a bar. */
+.alloc .b, .book .b { height: 8px; border-radius: 4px; overflow: hidden; background: var(--soft); }
+.alloc .b > div, .book .b > div { height: 100%; min-width: 4px; border-radius: 4px; }
+.cap-bottom { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 28px; align-items: start; }
+.cap-note { margin: -2px 0 8px; }
+@media (max-width: 1000px) { .cap-bottom { grid-template-columns: minmax(0, 1fr); } }
+.letter { border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px 12px; }
+.letter h2 { font-size: 20px; font-weight: 700; margin: 0; letter-spacing: -0.2px; }
+.letter .by { font-size: 12.5px; color: var(--dim); margin: 3px 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .letter .body { line-height: 1.6; font-size: 14.5px; } .letter p { margin: 0 0 8px; }
 .sitefoot { border-top: 1px solid var(--line); padding-top: 14px; margin: 8px 0 28px; color: var(--dim); font-size: 12px; text-align: center; }
 .sitefoot a { color: var(--purple); font-weight: 600; }
