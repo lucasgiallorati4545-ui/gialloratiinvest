@@ -315,6 +315,14 @@ end $$;
 
 -- ---------------------------------------------------------------- permissions
 
+-- Newer Supabase projects do not expose tables to the website by default, so grant reads
+-- explicitly. Row-level security above still decides which rows each player can see.
+grant usage on schema public to anon, authenticated;
+grant select on public.prices to anon, authenticated;
+grant select on public.profiles, public.holdings, public.orders to authenticated;
+revoke insert, update, delete, truncate on public.prices, public.profiles, public.holdings, public.orders, public.settings from anon, authenticated;
+revoke select on public.settings from anon, authenticated;
+
 revoke all on function public.fill_orders(boolean) from public, anon, authenticated;
 revoke all on function public.sync_prices() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;

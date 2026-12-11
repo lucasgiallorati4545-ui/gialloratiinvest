@@ -3,6 +3,6 @@
    Project Settings > API Keys has the Publishable key (sb_publishable_...). Never use a secret key here.
    Both are meant to be public: the database rules in supabase/schema.sql do the protecting. */
 window.LSX_CONFIG = {
-  supabaseUrl: "",
-  supabaseAnonKey: ""
+  supabaseUrl: "https://lrepehethnoeanosbgji.supabase.co",
+  supabaseAnonKey: "sb_publishable_nHVIe6D5vNRbatjTJA4zqg_nJuvgYAR"
 };
