@@ -2,75 +2,41 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="theme-color" content="#6001d2">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>Order Received &middot; LSX &middot; Lucas Stock Exchange</title>
   <style>
-    :root { --navy: #0f1b2d; --walnut: #c8782a; --paper: #ffffff; --muted: #55534d; }
+    :root { --purple: #6001d2; --purple2: #7e1fff; --purple-soft: #f1e8ff; --paper: #ffffff; --ink: #1d2228; --muted: #5b636a; --rule: #e0e4e9; --soft: #f5f8fa; --green: #008a00; --red: #d60a22; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--paper);
-      color: #1c1c1a;
-      font-family: Georgia, "Times New Roman", Times, serif;
-      font-size: 17px;
-      line-height: 1.5;
-    }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+    .gbar { background: var(--purple); box-shadow: 0 0 0 100vmax var(--purple); clip-path: inset(0 -100vmax); }
+    .gbar-in { max-width: 1000px; margin: 0 auto; padding: 8px 18px; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .gbar .brand img { display: block; height: 40px; width: auto; }
+    .bar-label { color: #e4d4ff; font-size: 14px; font-weight: 600; }
     .wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 40px; }
-    header { padding-top: 26px; text-align: center; }
-    .dateline {
-      border-top: 1px solid var(--navy);
-      border-bottom: 1px solid var(--navy);
-      padding: 4px 0;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      font-variant: small-caps;
-      color: var(--navy);
-    }
-    h1.masthead {
-      margin: 14px 0 2px;
-      font-weight: 700;
-      font-size: clamp(30px, 6.5vw, 52px);
-      line-height: 1.1;
-      color: var(--navy);
-    }
-    .publisher { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
-    .double-rule { border-top: 3px solid var(--navy); border-bottom: 1px solid var(--navy); height: 6px; }
-    main { padding-top: 30px; text-align: center; }
-    h2 { margin: 0 0 8px; font-size: 30px; color: var(--navy); }
-    .stamp {
-      display: inline-block;
-      border-top: 1px solid var(--navy);
-      border-bottom: 1px solid var(--navy);
-      padding: 6px 0;
-      margin: 14px 0 18px;
-      font-size: 14px;
-      letter-spacing: 0.12em;
-      font-variant: small-caps;
-      font-weight: 700;
-      color: var(--navy);
-    }
+    main { padding-top: 26px; }
+    h2 { margin: 0 0 4px; font-size: 28px; line-height: 1.2; font-weight: 700; color: var(--ink); }
+    a { color: var(--purple); font-weight: 600; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible, input:focus, select:focus, textarea:focus { outline: 2px solid var(--purple2); outline-offset: 2px; }
+    footer { margin-top: 36px; border-top: 1px solid var(--rule); padding-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
+    footer .pub { font-weight: 700; color: var(--ink); }
+
+    main { padding-top: 40px; text-align: center; }
+    h2 { font-size: 30px; margin-bottom: 8px; }
+    .stamp { display: inline-block; border: 1px solid #cdb8f2; background: var(--purple-soft); border-radius: 999px; padding: 6px 18px; margin: 14px 0 18px; font-size: 14px; font-weight: 700; color: var(--purple); }
     main p { max-width: 520px; margin: 0 auto 12px; }
-    a { color: var(--navy); text-decoration-thickness: 1px; text-underline-offset: 3px; }
-    a:focus-visible { outline: 2px solid var(--walnut); outline-offset: 2px; }
-    footer {
-      margin-top: 40px;
-      border-top: 3px solid var(--navy);
-      padding-top: 10px;
-      font-size: 13px;
-      color: var(--muted);
-      text-align: center;
-    }
-    footer .pub { letter-spacing: 0.22em; text-transform: uppercase; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div class="dateline">Order Desk</div>
-      <img src="/logo.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48" style="display: block; height: 56px; width: auto; margin: 14px auto 0;">
-      <p class="publisher">Giallorati Invest</p>
-      <div class="double-rule" aria-hidden="true"></div>
+    <header class="gbar">
+      <div class="gbar-in">
+        <a href="/" class="brand" aria-label="Back to the Lucas Stock Exchange markets"><img src="/logo-light.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48"></a>
+        <span class="bar-label">Order received</span>
+      </div>
     </header>
 
     <main>

@@ -2,215 +2,81 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="theme-color" content="#6001d2">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Place a play-money buy or sell order on the LSX, Lucas Stock Exchange. Play money only. No real money or real shares.">
   <meta name="robots" content="noindex">
   <title>Place Order &middot; LSX &middot; Lucas Stock Exchange</title>
   <style>
-    :root {
-      --navy: #0f1b2d;
-      --walnut: #c8782a;
-      --paper: #ffffff;
-      --ink: #1c1c1a;
-      --muted: #55534d;
-      --rule: #c9c6bd;
-    }
+    :root { --purple: #6001d2; --purple2: #7e1fff; --purple-soft: #f1e8ff; --paper: #ffffff; --ink: #1d2228; --muted: #5b636a; --rule: #e0e4e9; --soft: #f5f8fa; --green: #008a00; --red: #d60a22; }
     * { box-sizing: border-box; }
     html { -webkit-text-size-adjust: 100%; }
-    body {
-      margin: 0;
-      background: var(--paper);
-      color: var(--ink);
-      font-family: Georgia, "Times New Roman", Times, serif;
-      font-size: 17px;
-      line-height: 1.5;
-    }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 16px; line-height: 1.5; }
+    .gbar { background: var(--purple); box-shadow: 0 0 0 100vmax var(--purple); clip-path: inset(0 -100vmax); }
+    .gbar-in { max-width: 1000px; margin: 0 auto; padding: 8px 18px; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .gbar .brand img { display: block; height: 40px; width: auto; }
+    .bar-label { color: #e4d4ff; font-size: 14px; font-weight: 600; }
     .wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 40px; }
+    main { padding-top: 26px; }
+    h2 { margin: 0 0 4px; font-size: 28px; line-height: 1.2; font-weight: 700; color: var(--ink); }
+    a { color: var(--purple); font-weight: 600; text-underline-offset: 3px; }
+    a:focus-visible, button:focus-visible, input:focus, select:focus, textarea:focus { outline: 2px solid var(--purple2); outline-offset: 2px; }
+    footer { margin-top: 36px; border-top: 1px solid var(--rule); padding-top: 14px; font-size: 13px; color: var(--muted); text-align: center; }
+    footer .pub { font-weight: 700; color: var(--ink); }
 
-    /* Masthead */
-    header { padding-top: 26px; text-align: center; }
-    .dateline {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      border-top: 1px solid var(--navy);
-      border-bottom: 1px solid var(--navy);
-      padding: 4px 0;
-      font-size: 12px;
-      letter-spacing: 0.08em;
-      font-variant: small-caps;
-      color: var(--navy);
-    }
-    h1.masthead {
-      margin: 14px 0 2px;
-      font-weight: 700;
-      font-size: clamp(30px, 6.5vw, 52px);
-      line-height: 1.1;
-      letter-spacing: 0.01em;
-      color: var(--navy);
-    }
-    .publisher {
-      margin: 0 0 10px;
-      font-size: 13px;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-    .double-rule { border-top: 3px solid var(--navy); border-bottom: 1px solid var(--navy); height: 6px; }
-
-    main { padding-top: 22px; }
-    h2 {
-      margin: 0 0 4px;
-      font-size: 28px;
-      line-height: 1.2;
-      font-weight: 700;
-      color: var(--navy);
-    }
-    .dek { margin: 0 0 16px; font-style: italic; color: var(--muted); }
-
-    .notice {
-      border-top: 1px solid var(--navy);
-      border-bottom: 1px solid var(--navy);
-      border-left: 4px solid var(--walnut);
-      padding: 10px 14px;
-      margin: 0 0 22px;
-    }
-    .notice strong { display: block; color: var(--navy); }
-    .notice p { margin: 2px 0 0; }
-
+    .dek { margin: 0 0 16px; color: var(--muted); }
+    .notice { border: 1px solid #cdb8f2; background: var(--purple-soft); border-radius: 10px; padding: 12px 16px; margin: 0 0 22px; }
+    .notice strong { display: block; color: var(--ink); }
+    .notice p { margin: 2px 0 0; color: var(--muted); }
     form { border-top: 1px solid var(--rule); padding-top: 6px; }
     .field { margin: 18px 0; }
-    label {
-      display: block;
-      font-size: 13px;
-      letter-spacing: 0.1em;
-      font-variant: small-caps;
-      font-weight: 700;
-      color: var(--navy);
-      margin-bottom: 4px;
-    }
-    .opt { font-weight: 400; color: var(--muted); letter-spacing: 0.04em; }
-    input[type="text"], input[type="email"], input[type="number"], select, textarea {
-      display: block;
-      width: 100%;
-      font: inherit;
-      color: var(--ink);
-      background: #fff;
-      border: 1px solid var(--navy);
-      border-radius: 0;
-      padding: 9px 10px;
-    }
+    label { display: block; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 5px; }
+    .opt { font-weight: 400; color: var(--muted); }
+    input[type="text"], input[type="email"], input[type="number"], select, textarea { display: block; width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #c9cfd6; border-radius: 8px; padding: 10px 12px; }
+    input[type="text"]:focus, input[type="email"]:focus, input[type="number"]:focus, select:focus, textarea:focus { border-color: var(--purple); }
     textarea { min-height: 96px; resize: vertical; }
-    input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
-      outline: 2px solid var(--walnut);
-      outline-offset: 2px;
-    }
     .hint { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
-
-    /* Side: square segmented radios */
     fieldset.side { border: 0; margin: 18px 0; padding: 0; min-width: 0; }
-    fieldset.side legend {
-      padding: 0;
-      font-size: 13px;
-      letter-spacing: 0.1em;
-      font-variant: small-caps;
-      font-weight: 700;
-      color: var(--navy);
-      margin-bottom: 4px;
-    }
-    .seg { display: grid; grid-template-columns: 1fr 1fr; max-width: 360px; border: 1px solid var(--navy); }
+    fieldset.side legend { padding: 0; font-size: 14px; font-weight: 700; color: var(--ink); margin-bottom: 5px; }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; max-width: 360px; border: 1px solid var(--purple); border-radius: 999px; overflow: hidden; }
     .seg input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
-    .seg label {
-      margin: 0;
-      padding: 10px 8px;
-      text-align: center;
-      font-size: 16px;
-      letter-spacing: 0.14em;
-      cursor: pointer;
-      background: #fff;
-      color: var(--navy);
-      user-select: none;
-    }
-    .seg label + input + label { border-left: 1px solid var(--navy); }
-    .seg input:checked + label { background: var(--navy); color: var(--paper); }
-    .seg input:focus-visible + label { outline: 2px solid var(--walnut); outline-offset: -4px; }
-    .seg input:disabled + label { color: #a3a099; background: #efeee9; cursor: not-allowed; text-decoration: line-through; }
-    .seg-note { margin: 4px 0 0; font-size: 14px; color: var(--walnut); font-style: italic; }
+    .seg label { margin: 0; padding: 10px 8px; text-align: center; font-size: 15px; font-weight: 700; cursor: pointer; background: #fff; color: var(--purple); user-select: none; }
+    .seg label + input + label { border-left: 1px solid var(--purple); }
+    .seg input:checked + label { background: var(--purple); color: var(--paper); }
+    .seg input:focus-visible + label { outline: 2px solid var(--purple2); outline-offset: -4px; }
+    .seg input:disabled + label { color: #a3a8ae; background: #f0f2f4; cursor: not-allowed; text-decoration: line-through; }
+    .seg-note { margin: 4px 0 0; font-size: 14px; color: var(--purple); }
     .seg-note[hidden] { display: none; }
-
-    .summary {
-      margin: 22px 0 0;
-      border-top: 1px solid var(--navy);
-      border-bottom: 1px solid var(--navy);
-      padding: 8px 0;
-      font-size: 16px;
-    }
-    .summary .lbl { font-variant: small-caps; letter-spacing: 0.1em; font-weight: 700; color: var(--navy); margin-right: 8px; }
-
+    .summary { margin: 22px 0 0; border: 1px solid var(--rule); background: var(--soft); border-radius: 10px; padding: 12px 16px; font-size: 15px; }
+    .summary .lbl { font-weight: 700; color: var(--ink); margin-right: 8px; }
     .botcheck { display: none !important; }
-
-    button {
-      display: inline-block;
-      font-family: Georgia, "Times New Roman", Times, serif;
-      font-size: 16px;
-      letter-spacing: 0.12em;
-      font-variant: small-caps;
-      font-weight: 700;
-      color: var(--paper);
-      background: var(--navy);
-      border: 1px solid var(--navy);
-      border-radius: 0;
-      padding: 11px 26px;
-      cursor: pointer;
-    }
-    button:hover { background: #1b2c45; }
-
+    button { display: inline-block; font-family: inherit; font-size: 15px; font-weight: 700; color: var(--paper); background: var(--purple); border: 1px solid var(--purple); border-radius: 999px; padding: 11px 30px; cursor: pointer; }
+    button:hover { background: var(--purple2); border-color: var(--purple2); }
     .listings { margin-top: 34px; }
-    .listings h3 {
-      margin: 0 0 6px;
-      font-size: 15px;
-      letter-spacing: 0.12em;
-      font-variant: small-caps;
-      color: var(--navy);
-      border-bottom: 1px solid var(--navy);
-      padding-bottom: 4px;
-    }
+    .listings h3 { margin: 0 0 8px; font-size: 16px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--rule); padding-bottom: 8px; }
     table { width: 100%; border-collapse: collapse; font-size: 15px; }
-    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
-    th { font-variant: small-caps; letter-spacing: 0.08em; font-weight: 700; color: var(--muted); }
-    td.sym { font-weight: 700; color: var(--navy); white-space: nowrap; }
-    tr.pre td { color: var(--muted); font-style: italic; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--rule); }
+    th { font-size: 12.5px; font-weight: 600; color: var(--muted); background: var(--soft); }
+    td.sym { font-weight: 700; color: var(--purple); white-space: nowrap; }
+    tr.pre td { color: var(--muted); }
     tr.pre td.sym { color: var(--muted); }
-
-    footer {
-      margin-top: 36px;
-      border-top: 3px solid var(--navy);
-      padding-top: 10px;
-      font-size: 13px;
-      color: var(--muted);
-      text-align: center;
-    }
-    footer .pub { letter-spacing: 0.22em; text-transform: uppercase; }
-
     @media (max-width: 520px) {
       .row { grid-template-columns: 1fr; }
-      .dateline { flex-direction: column; text-align: center; gap: 0; }
       button[type="submit"] { width: 100%; }
       .seg { max-width: none; }
+      .gbar .brand img { height: 34px; }
     }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <div class="dateline">
-        <span>Order Desk</span>
-        <span>Play Money Edition</span>
+    <header class="gbar">
+      <div class="gbar-in">
+        <a href="/" class="brand" aria-label="Back to the Lucas Stock Exchange markets"><img src="/logo-light.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48"></a>
+        <span class="bar-label">Place order</span>
       </div>
-      <a href="/" aria-label="Back to the Lucas Stock Exchange markets"><img src="/logo.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48" style="display: block; height: 56px; width: auto; margin: 14px auto 0;"></a>
-      <p class="publisher">Giallorati Invest</p>
-      <div class="double-rule" aria-hidden="true"></div>
     </header>
 
     <main>

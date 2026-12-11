@@ -5,9 +5,9 @@
   var view = document.getElementById("view");
   var DAY = 86400000;
   var TFS = ["1D", "5D", "1M", "6M", "YTD", "1Y"];
-  var SECTOR_COLORS = { Business: "#0f1b2d", School: "#c8782a", Scouts: "#6b7280", Hobbies: "#b9b3a3" };
-  var C = { line: "#d9d5c8", dim: "#5f6670", text: "#0f1b2d", navy: "#0f1b2d", walnut: "#c8782a", green: "#1d6b43", red: "#b3261e" };
-  var state = { tf: "1Y", news: 12 };
+  var SECTOR_COLORS = { Business: "#6001d2", School: "#a35cff", Scouts: "#5b636a", Hobbies: "#c9b6ea" };
+  var C = { line: "#e0e4e9", dim: "#5b636a", text: "#1d2228", navy: "#6001d2", walnut: "#7e1fff", green: "#008a00", red: "#d60a22" };
+  var state = { tf: "1Y", news: 12, qtab: "summary" };
   var chartCtx = null;
 
   // ---------- helpers ----------
@@ -214,21 +214,28 @@
       '<div class="qhead"><div><h1>' + esc(cur.name) + ' <span class="t">' + esc(cur.s) + '</span></h1><div class="qprice"><span class="p">' + n2(cLast.c) + '</span><span class="c ' + cls(cChg) + '">' + arrow(cChg) + " " + sgn(cChg) + " (" + pctStr(cPct) + ")</span></div>" +
       '<div class="qmeta">As of ' + shortDate(cLast.d) + ". " + (cur.unit === "pct" ? "Course grade percent." : cur.unit === "usd" ? "Lucas Portfolio Index." : "Index points.") + "</div>" +
       (cur.s === "$LUCAS" && D.lucasYtd ? '<div class="mono ' + cls(D.lucasYtd.usd) + '" style="font-size:13px;font-weight:700;margin-top:3px">' + ytdUsd(D.lucasYtd.usd) + " YTD</div>" : "") +
-      '<div class="qmeta" style="margin-top:2px;font-style:italic">' + esc(cur.note) + "</div></div>" +
-      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + '</div><div class="qrange" style="color:' + col(lucasYtdShown ? D.lucasYtd.usd : rp) + '">' + (lucasYtdShown ? ytdUsd(D.lucasYtd.usd) + " YTD" : state.tf + ": " + arrow(rp) + " " + pctStr(rp)) + "</div></div></div>" +
-      '<div class="qgrid"><div class="qleft"><div class="tfs">' + TFS.map(function (t) { return '<button data-tf="' + t + '"' + (t === state.tf ? ' class="on"' : "") + ">" + t + "</button>"; }).join("") + "</div>" +
-      areaChart(rs, rp >= 0 ? C.green : C.red) + '<div class="sechead">Summary</div><div class="kv-grid">' + rows.map(function (r) { return '<div class="kv"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>"; }).join("") + "</div>";
-    if (cur.detail) {
-      h += '<div style="margin-top:22px"><div class="sechead" style="margin-top:0">Last trades (graded work)</div><div class="note" style="font-style:normal;margin:2px 0 6px">Real scores. Each row is one graded assignment.</div><div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Assignment</th><th>Score</th><th>%</th></tr></thead><tbody>' +
+      '<div class="qmeta" style="margin-top:2px">' + esc(cur.note) + "</div></div>" +
+      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + '</div><div class="qrange" style="color:' + col(lucasYtdShown ? D.lucasYtd.usd : rp) + '">' + (lucasYtdShown ? ytdUsd(D.lucasYtd.usd) + " YTD" : state.tf + ": " + arrow(rp) + " " + pctStr(rp)) + "</div></div></div>";
+    var qt = state.qtab;
+    h += '<div class="qtabs" role="tablist">' + [["summary", "Summary"], ["chart", "Chart"], ["news", "News"]].map(function (t) { return '<button role="tab" data-qtab="' + t[0] + '"' + (qt === t[0] ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">" + t[1] + "</button>"; }).join("") + "</div>";
+    var tfsHtml = '<div class="tfs">' + TFS.map(function (t) { return '<button data-tf="' + t + '"' + (t === state.tf ? ' class="on"' : "") + ">" + t + "</button>"; }).join("") + "</div>";
+    if (qt === "news") {
+      h += '<div class="qgrid one"><div class="qleft">' + newsFeed(D.news.filter(function (n) { return n.s === cur.s; }), "Latest news on " + cur.s) + "</div></div>";
+      return h;
+    }
+    h += '<div class="qgrid"><div class="qleft">' + tfsHtml + areaChart(rs, rp >= 0 ? C.green : C.red);
+    if (qt === "summary") h += '<div class="sechead">Summary</div><div class="kv-grid">' + rows.map(function (r) { return '<div class="kv"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>"; }).join("") + "</div>";
+    if (qt === "summary" && cur.detail) {
+      h += '<div style="margin-top:22px"><div class="sechead" style="margin-top:0">Last trades (graded work)</div><div class="note" style="margin:2px 0 6px">Real scores. Each row is one graded assignment.</div><div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Assignment</th><th>Score</th><th>%</th></tr></thead><tbody>' +
         cur.detail.trades.map(function (t) { return '<tr><td class="l">' + esc(noYear(shortDate(t.d))) + '</td><td class="l wrap-ok" style="font-family:var(--serif)">' + esc(t.n) + "</td><td>" + t.s + "/" + t.m + '</td><td style="color:' + col(t.s / t.m - 0.8) + '">' + ((t.s / t.m) * 100).toFixed(1) + "%</td></tr>"; }).join("") + "</tbody></table></div>";
       if (cur.detail.cats.length) h += '<div style="margin-top:12px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">Q2 category averages</div>' + cur.detail.cats.map(function (c) { return '<div class="kv"><span>' + esc(c.k) + "</span><span>" + n2(c.g) + "%</span></div>"; }).join("") + "</div>";
       if (cur.detail.pending.length) h += '<div style="margin-top:12px;font-size:13px;color:' + C.dim + '">Upcoming, not yet scored: ' + cur.detail.pending.map(function (p) { return esc(p.n) + " (due " + esc(noYear(shortDate(p.due))) + ")"; }).join("; ") + ".</div>";
       h += "</div>";
     }
-    if (cur.s === "$EGL") {
+    if (qt === "summary" && cur.s === "$EGL") {
       h += '<div class="eagle" style="margin-top:22px"><div class="sechead" style="margin-top:0">Road to Eagle</div><div class="big">' + D.eagle.daysLeft + ' <i>days left</i></div><div class="bar"><div style="width:' + ((D.eagle.sinceLife / D.eagle.window) * 100) + '%"></div></div><div class="ends"><span>Life Scout \u00b7 Nov 17, 2026</span><span>Deadline \u00b7 Jun 6, 2027</span></div></div>';
     }
-    h += '</div><div class="qright">' + newsFeed(D.news.filter(function (n) { return n.s === cur.s; }), "Why " + cur.s + " moved") + "</div></div>";
+    h += '</div><div class="qright">' + newsFeed(D.news.filter(function (n) { return n.s === cur.s; }), "Latest news") + "</div></div>";
     return h;
   }
 
@@ -263,9 +270,9 @@
     return '<div class="stack2"><div class="cap-head"><div><h1>Lucas Capital</h1><div class="sub">Portfolio &middot; As of ' + esc(D.asOf) + '</div></div><div class="cap-stats"><div><div class="label">Fund value (index pts)</div><div class="v">' + n2(last.v) + '</div></div><div><div class="label">Total return</div><div class="v ' + cls(f.pnl) + '">' + pctStr(f.pnl) + "</div></div></div></div>" +
       '<div class="tw"><div class="h2">Holdings</div><table><thead><tr><th class="l">Symbol</th><th class="l">Sector</th><th>Price</th><th>Day %</th><th>Weight</th><th>Unrealized P&amp;L %</th></tr></thead><tbody>' + holdings + "</tbody></table></div>" +
       '<div class="three"><div><div class="h2" style="margin-bottom:4px">Allocation by sector</div>' + sectors.map(function (p) { return '<div class="alloc"><span>' + p.label + '</span><div class="b"><div style="width:' + ((p.value / total) * 100) + "%;background:" + (SECTOR_COLORS[p.label] || C.dim) + '"></div></div><span class="pc">' + ((p.value / total) * 100).toFixed(1) + "%</span></div>"; }).join("") + "</div>" +
-      '<div><div class="h2" style="margin-bottom:4px">Risk stats</div><div class="risk"><span>Sharpe ratio</span><b>' + f.risk.sharpe.toFixed(2) + '</b></div><div class="risk"><span>Volatility (ann.)</span><b>' + f.risk.volatility.toFixed(1) + '%</b></div><div class="risk"><span>Max drawdown</span><b class="down">' + f.risk.maxDrawdown.toFixed(1) + '%</b></div><div class="note" style="font-style:normal;margin-top:6px">Illustrative figures.</div></div>' +
-      '<div><div class="h2" style="margin-bottom:8px">Order book</div>' + D.orderBook.map(function (o) { return '<div class="book"><span>' + esc(o.k) + '</span><div class="b"><div style="width:' + o.w + "%;background:" + (o.k === "Confirmed" ? C.navy : o.k === "Pending" ? C.walnut : "#9a9486") + '"></div></div></div>'; }).join("") + '<div class="note" style="font-style:normal;margin-top:8px">Relative size only.</div></div></div>' +
-      '<div style="border-top:1px solid var(--rule);padding-top:12px"><div class="label" style="padding-bottom:4px">Fund value vs benchmark</div><div class="note" style="font-style:normal;margin:0 0 6px">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
+      '<div><div class="h2" style="margin-bottom:4px">Risk stats</div><div class="risk"><span>Sharpe ratio</span><b>' + f.risk.sharpe.toFixed(2) + '</b></div><div class="risk"><span>Volatility (ann.)</span><b>' + f.risk.volatility.toFixed(1) + '%</b></div><div class="risk"><span>Max drawdown</span><b class="down">' + f.risk.maxDrawdown.toFixed(1) + '%</b></div><div class="note" style="margin-top:6px">Illustrative figures.</div></div>' +
+      '<div><div class="h2" style="margin-bottom:8px">Order book</div>' + D.orderBook.map(function (o) { return '<div class="book"><span>' + esc(o.k) + '</span><div class="b"><div style="width:' + o.w + "%;background:" + (o.k === "Confirmed" ? C.navy : o.k === "Pending" ? C.walnut : "#9a9486") + '"></div></div></div>'; }).join("") + '<div class="note" style="margin-top:8px">Relative size only.</div></div></div>' +
+      '<div style="border-top:1px solid var(--rule);padding-top:12px"><div class="label" style="padding-bottom:4px">Fund value vs benchmark</div><div class="note" style="margin:0 0 6px">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
       '<div class="letter"><h2>Q4 2026 Investor Letter</h2><div class="by">Lucas Giallorati, Fund Manager</div><div class="body"><p>Dear shareholders (yes, that includes the family group chat),</p><p>Lucas Capital wrapped the quarter with its flagship business holding still doing the heavy lifting. The order book has a healthy mix of confirmed work and fresh interest, and management remains cautiously optimistic and fully caffeinated.</p><p>On the Scouts front, the Eagle countdown is ticking, and management plans to use every remaining day wisely.</p><p style="margin:0">School holdings are holding steady. We\'ll report back when the next results come in. As always, past performance is no guarantee of future homework.</p></div></div></div>';
   }
 
@@ -283,10 +290,12 @@
     document.title = (t ? t.s + " " + t.name + " \u00b7 " : r === "capital" ? "Lucas Capital \u00b7 " : r === "shares" ? "Request shares \u00b7 " : "") + "LSX \u00b7 Lucas Stock Exchange";
     wireChart();
   }
-  window.addEventListener("hashchange", function () { state.news = 12; route(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", function () { state.news = 12; state.qtab = "summary"; route(); window.scrollTo(0, 0); });
 
   view.addEventListener("click", function (e) {
     var el = e.target;
+    var qtb = el.closest && el.closest("[data-qtab]");
+    if (qtb) { state.qtab = qtb.getAttribute("data-qtab"); route(); return; }
     var tfb = el.closest && el.closest("[data-tf]");
     if (tfb) { state.tf = tfb.getAttribute("data-tf"); route(); return; }
     if (el.closest && el.closest("[data-more]")) { state.news += 20; route(); return; }
@@ -298,7 +307,7 @@
   document.getElementById("dl-left").innerHTML = "Powell, Ohio &nbsp;&middot;&nbsp; " + esc(longDate(D.lastDate));
   document.getElementById("dl-right").textContent = "As of " + D.asOf;
   document.getElementById("tape").innerHTML = stats.map(function (x) {
-    return '<a href="' + qhref(x.t.s) + '"><b>' + esc(x.t.s) + "</b> " + n2(x.last) + ' <span class="' + cls(x.chgp) + '">' + arrow(x.chgp) + Math.abs(x.chgp).toFixed(2) + "%</span></a>";
+    return '<a href="' + qhref(x.t.s) + '"><span class="ts">' + esc(x.t.s) + '</span><span class="tp">' + n2(x.last) + '</span><span class="tc ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + Math.abs(x.chgp).toFixed(2) + "%</span></a>";
   }).join("");
 
   var q = document.getElementById("q"), results = document.getElementById("results");
