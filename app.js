@@ -195,7 +195,7 @@
     var tiles = stats.map(function (x) {
       var ser = x.t.series[0].d < "2026-01-01" && x.t.s === "$LUCAS" ? x.t.series.slice(1) : x.t.series;
       var up = x.t.series.length > 1 ? ser[ser.length - 1].c >= ser[0].c : true;
-      return '<div class="tile"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
+      return '<div class="tile' + (x.t.s === "$LUCAS" ? " hero" : "") + '"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
         '<div class="price-row"><span class="p">' + n2(x.last) + '</span><span class="c ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ")</span>" +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="ytd ' + cls(D.lucasYtd.usd) + '">' + lucasYtdLabel + "</span>" : "") + "</div>" +
         '<a class="tile-chart" href="' + qhref(x.t.s) + '" aria-label="Open ' + esc(x.t.s) + ' quote">' + miniChart(ser, up ? C.green : C.red) + "</a>" +
@@ -204,7 +204,7 @@
     tiles += D.preIpo.map(function (p) {
       return '<div class="tile"><div class="tile-head"><div><span class="sym-t flat">' + esc(p.s) + '</span><span class="sym-n">' + esc(p.name) + "</span></div>" + obtn("buy", p.s) + '</div><div class="pre">Pre-IPO, orders open. Fills at the IPO price once grades post.</div></div>';
     }).join("");
-    return '<div class="pagehead"><h1>Markets</h1><p>Class tickers trade at the real course grade percent. $LUCAS is the Lucas Portfolio Index' + (D.indexLast ? " (last close " + shortDate(D.indexLast) + ")" : "") + ". $LGWW, $EGL, $GOLF and $SNOW use example data.</p></div>" +
+    return '<div class="pagehead stacked"><h1>Markets</h1><p>Class tickers trade at the real course grade percent. $LUCAS is the Lucas Portfolio Index' + (D.indexLast ? " (last close " + shortDate(D.indexLast) + ")" : "") + ". $LGWW, $EGL, $GOLF and $SNOW use example data.</p></div>" +
       '<div class="lsx-home"><div class="lsx-main"><div class="h2">All tickers</div><div class="lsx-charts">' + tiles + "</div>" +
       '<div style="margin-top:26px"><div class="h2">Market quotes</div><div class="tw">' + quotesTable() + '</div><div class="note">Click any row for the quote page.</div></div>' +
       '<div class="movers">' + moverList("Top gainers", gainers) + moverList("Top losers", losers) + "</div></div>" +
@@ -498,15 +498,15 @@
     var tk = ticket, t = tk.t, h;
     var head = '<div class="trade-head"><div><div id="trade-title" class="tt">' + esc(tk.sym) + (t ? " <span>" + esc(t.name) + "</span>" : "") + "</div>";
     if (t) { var st = statBy(t.s); head += '<div class="tpx"><b>' + n2(ticketPrice()) + '</b> <span class="' + cls(st.chgp) + '">' + arrow(st.chgp) + " " + sgn(st.chg) + " (" + pctStr(st.chgp) + ")</span></div>"; }
-    head += '</div><button type="button" class="x" data-close aria-label="Close">×</button></div>';
+    head += '</div><button type="button" class="x" data-close aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>';
     if (!t) h = '<p class="t-note">' + esc(tk.sym) + " is not trading yet. It opens once it has a price.</p>";
-    else if (!ACCT.user()) h = '<p class="t-note">Sign in to trade with play money. ' + esc(FILL_RULE) + '</p><button type="button" class="gbtn full" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
+    else if (!ACCT.user()) h = '<p class="t-note">Sign in to trade with play money. ' + esc(FILL_RULE) + '</p><button type="button" class="gbtn full" data-signin autofocus>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
     else if (tk.done) {
       h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (tk.done.side === "buy" ? "Buy " : "Sell ") + tk.done.shares + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
     } else {
       var info = tk.info, buy = tk.side === "buy";
       h = '<form class="t-form" novalidate><div class="seg2" role="group" aria-label="Order side"><button type="button" data-side="buy" class="' + (buy ? "on" : "") + '" aria-pressed="' + buy + '">Buy</button><button type="button" data-side="sell" class="' + (!buy ? "on sell" : "") + '" aria-pressed="' + !buy + '">Sell</button></div>' +
-        '<label class="t-lbl" for="t-shares">Shares</label><div class="t-row"><input id="t-shares" type="number" min="1" step="1" inputmode="numeric" placeholder="0" value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
+        '<label class="t-lbl" for="t-shares">Shares</label><div class="t-row"><input id="t-shares" type="number" min="1" step="1" inputmode="numeric" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
         '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
         '<div class="kv"><span>' + (buy ? "Estimated cost" : "Estimated proceeds") + '</span><span id="t-est">–</span></div>' +
         '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : String(info.sellable)) : "…") + "</span></div>" +

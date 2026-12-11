@@ -91,7 +91,11 @@ main.wrap { padding: 20px 24px 28px; max-width: 1600px; }
 @media (max-width: 900px) { .lsx-home { grid-template-columns: minmax(0, 1fr); gap: 24px; } }
 @media (max-width: 600px) { .lsx-charts { grid-template-columns: minmax(0, 1fr); } }
 
-.tile { border: 1px solid var(--line); border-radius: 10px; padding: 14px 14px 10px; background: var(--bg); }
+.tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 10px; background: var(--bg); }
+/* $LUCAS, the overall index, gets the full row and a taller chart; the nine tickers fill a 3x3 grid. */
+.tile.hero { grid-column: 1 / -1; padding: 16px 18px 12px; }
+.tile.hero .price-row .p { font-size: 30px; }
+.tile.hero .tile-chart svg { height: 150px; }
 .tile:hover { border-color: var(--purple-line); }
 .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .tile-head a.sym { text-decoration: none; }
@@ -126,6 +130,7 @@ td.l b { color: var(--purple); }
 td.l b.up { color: var(--green); } td.l b.down { color: var(--red); }
 tr.click { cursor: pointer; } tr.click:hover td { background: var(--soft); }
 .movers table th { border-top: none; }
+.movers-col .h2 { margin-bottom: 0; }
 .movers { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
 @media (max-width: 600px) { .movers { grid-template-columns: 1fr; } }
 .note { font-size: 12px; color: var(--dim); margin-top: 8px; }
@@ -316,7 +321,9 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
 .tt { font-size: 18px; font-weight: 800; color: var(--purple); }
 .tt span { font-size: 14px; font-weight: 500; color: var(--dim); }
 .tpx { margin-top: 2px; font-size: 13.5px; } .tpx b { font-size: 22px; margin-right: 6px; }
-.x { border: none; background: var(--soft); color: var(--text); width: 32px; height: 32px; border-radius: 50%; font-size: 20px; line-height: 1; cursor: pointer; flex: none; }
+.x { display: grid; place-items: center; padding: 0; border: none; background: var(--soft); color: var(--dim); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex: none; }
+.x:hover { color: var(--text); background: var(--line); }
+.x svg { display: block; }
 .seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
 .seg2 button { border: none; background: none; padding: 8px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--dim); cursor: pointer; }
 .seg2 button.on { background: var(--green); color: #fff; }
