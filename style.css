@@ -92,10 +92,6 @@ main.wrap { padding: 20px 24px 28px; max-width: 1600px; }
 @media (max-width: 600px) { .lsx-charts { grid-template-columns: minmax(0, 1fr); } }
 
 .tile { border: 1px solid var(--line); border-radius: 12px; padding: 14px 14px 10px; background: var(--bg); }
-/* $LUCAS, the overall index, gets the full row and a taller chart; the nine tickers fill a 3x3 grid. */
-.tile.hero { grid-column: 1 / -1; padding: 16px 18px 12px; }
-.tile.hero .price-row .p { font-size: 30px; }
-.tile.hero .tile-chart svg { height: 150px; }
 .tile:hover { border-color: var(--purple-line); }
 .tile-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .tile-head a.sym { text-decoration: none; }
@@ -359,6 +355,7 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
 [data-theme="dark"] .seg2 button.on { color: #0b1210; }
 @media (prefers-reduced-motion: reduce) { .seg2::before, .seg2 button { transition: none; } }
 .t-lbl { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
+.t-hint { font-weight: 500; color: var(--dim); font-size: 12px; margin-left: 4px; }
 .t-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .t-row input { flex: 1; font-size: 18px; padding: 8px 12px; min-width: 0; }
 .t-note { font-size: 12.5px; color: var(--dim); line-height: 1.45; margin: 12px 0; }

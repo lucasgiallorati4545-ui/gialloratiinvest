@@ -50,7 +50,7 @@ create table if not exists public.profiles (
 create table if not exists public.holdings (
   user_id uuid not null references public.profiles on delete cascade,
   symbol text not null references public.prices,
-  shares int not null check (shares > 0),
+  shares numeric(14,4) not null check (shares > 0),
   cost_basis numeric(14,2) not null,      -- total paid for the shares still held
   primary key (user_id, symbol)
 );
@@ -60,16 +60,24 @@ create table if not exists public.orders (
   user_id uuid not null references public.profiles on delete cascade,
   symbol text not null references public.prices,
   side text not null check (side in ('buy', 'sell')),
-  shares int not null check (shares between 1 and 100000),
+  shares numeric(14,4) not null check (shares > 0 and shares <= 100000),
   status text not null default 'pending' check (status in ('pending', 'filled', 'cancelled', 'rejected')),
   placed_at timestamptz not null default now(),
   placed_price numeric(14,2) not null,
   placed_version int not null,
-  filled_shares int,
+  filled_shares numeric(14,4),
   fill_price numeric(14,2),
   filled_at timestamptz,
   note text
 );
+-- Fractional shares (up to 4 decimal places). These upgrade tables made by older versions of
+-- this file and do nothing on new ones.
+alter table public.holdings alter column shares type numeric(14,4);
+alter table public.orders alter column shares type numeric(14,4);
+alter table public.orders alter column filled_shares type numeric(14,4);
+alter table public.orders drop constraint if exists orders_shares_check;
+alter table public.orders add constraint orders_shares_check check (shares > 0 and shares <= 100000);
+
 create index if not exists orders_pending on public.orders (symbol) where status = 'pending';
 create index if not exists orders_user on public.orders (user_id, placed_at desc);
 create index if not exists orders_filled on public.orders (filled_at desc) where status = 'filled';
@@ -147,21 +155,22 @@ create trigger on_auth_user_created after insert on auth.users
 
 -- ---------------------------------------------------------------- player actions
 
-create or replace function public.place_order(p_symbol text, p_side text, p_shares int) returns public.orders
+drop function if exists public.place_order(text, text, int);
+create or replace function public.place_order(p_symbol text, p_side text, p_shares numeric) returns public.orders
 language plpgsql security definer set search_path = public as $$
 declare
   uid uuid := auth.uid();
   px prices;
   cash_now numeric;
   reserved numeric;
-  held int;
-  pending_sells int;
+  held numeric;
+  pending_sells numeric;
   o orders;
 begin
   if uid is null then raise exception 'Sign in to trade.'; end if;
   if p_side not in ('buy', 'sell') then raise exception 'Choose Buy or Sell.'; end if;
-  if p_shares is null or p_shares < 1 or p_shares > 100000 then
-    raise exception 'Shares must be a whole number from 1 to 100,000.';
+  if p_shares is null or p_shares <= 0 or p_shares > 100000 or p_shares <> round(p_shares, 4) then
+    raise exception 'Enter more than 0 shares, with up to 4 decimal places.';
   end if;
 
   select * into px from prices where symbol = p_symbol;
@@ -187,7 +196,7 @@ begin
     select coalesce(sum(shares), 0) into pending_sells
       from orders where user_id = uid and status = 'pending' and side = 'sell' and symbol = p_symbol;
     if p_shares > held - pending_sells then
-      raise exception 'You can sell at most % shares of %.', greatest(held - pending_sells, 0), p_symbol;
+      raise exception 'You can sell at most % shares of %.', trim_scale(greatest(held - pending_sells, 0)), p_symbol;
     end if;
   end if;
 
@@ -228,7 +237,7 @@ language sql stable security definer set search_path = public as $$
          (select count(*) from orders o where o.user_id = p.id and o.status = 'filled')::int,
          p.created_at
     from profiles p
-    left join (select hh.user_id, sum(hh.shares * pr.price) v, count(*) n
+    left join (select hh.user_id, round(sum(hh.shares * pr.price), 2) v, count(*) n
                  from holdings hh join prices pr using (symbol) group by hh.user_id) h
       on h.user_id = p.id
    order by 5 desc, p.created_at;
@@ -241,8 +250,8 @@ language plpgsql security definer set search_path = public as $$
 declare
   o record;
   cash_now numeric;
-  qty int;
-  held int;
+  qty numeric;
+  held numeric;
   done int := 0;
 begin
   for o in
@@ -254,8 +263,8 @@ begin
   loop
     if o.side = 'buy' then
       select cash into cash_now from profiles where id = o.user_id for update;
-      qty := least(o.shares, floor(cash_now / o.price)::int);
-      if qty < 1 then
+      qty := least(o.shares, trunc(cash_now / o.price, 4));
+      if qty <= 0 then
         update orders set status = 'rejected', filled_at = now(),
                note = 'Not enough cash at the fill price.' where id = o.id;
         continue;
@@ -269,7 +278,7 @@ begin
     else
       select shares into held from holdings where user_id = o.user_id and symbol = o.symbol for update;
       qty := least(o.shares, coalesce(held, 0));
-      if qty < 1 then
+      if qty <= 0 then
         update orders set status = 'rejected', filled_at = now(),
                note = 'No shares left to sell.' where id = o.id;
         continue;
@@ -285,7 +294,7 @@ begin
     end if;
 
     update orders set status = 'filled', filled_shares = qty, fill_price = o.price, filled_at = now(),
-           note = case when qty < o.shares then 'Partly filled: ' || qty || ' of ' || o.shares || ' shares.' end
+           note = case when qty < o.shares then 'Partly filled: ' || trim_scale(qty) || ' of ' || trim_scale(o.shares) || ' shares.' end
      where id = o.id;
     done := done + 1;
   end loop;
@@ -353,10 +362,10 @@ revoke all on function public.sync_prices() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.ensure_profile() from public, anon;
 grant execute on function public.ensure_profile() to authenticated;
-revoke all on function public.place_order(text, text, int) from public, anon;
+revoke all on function public.place_order(text, text, numeric) from public, anon;
 revoke all on function public.cancel_order(bigint) from public, anon;
 revoke all on function public.set_display_name(text) from public, anon;
-grant execute on function public.place_order(text, text, int) to authenticated;
+grant execute on function public.place_order(text, text, numeric) to authenticated;
 grant execute on function public.cancel_order(bigint) to authenticated;
 grant execute on function public.set_display_name(text) to authenticated;
 grant execute on function public.leaderboard() to anon, authenticated;

@@ -53,6 +53,8 @@
     if (ACCT) return '<button type="button" class="' + c + '" data-trade="' + side + '" data-sym="' + esc(sym) + '">' + label + "</button>";
     return '<a class="' + c + '" href="' + orderUrl(side, sym) + '">' + label + "</a>";
   }
+  // Shares can be fractional (up to 4 decimals): show 2, 0.5, 1.2345.
+  function shs(v) { return Number(v).toLocaleString("en-US", { maximumFractionDigits: 4 }); }
   function money(v) { return (v < 0 ? "\u2212" : "") + "$" + n2(Math.abs(v)); }
   function smoney(v) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + "$" + n2(Math.abs(v)); }
   function qhref(sym) { return "#/quote/" + key(sym); }
@@ -195,7 +197,7 @@
     var tiles = stats.map(function (x) {
       var ser = x.t.series[0].d < "2026-01-01" && x.t.s === "$LUCAS" ? x.t.series.slice(1) : x.t.series;
       var up = x.t.series.length > 1 ? ser[ser.length - 1].c >= ser[0].c : true;
-      return '<div class="tile' + (x.t.s === "$LUCAS" ? " hero" : "") + '"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
+      return '<div class="tile"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
         '<div class="price-row"><span class="p">' + n2(x.last) + '</span><span class="c ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ")</span>" +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="ytd ' + cls(D.lucasYtd.usd) + '">' + lucasYtdLabel + "</span>" : "") + "</div>" +
         '<a class="tile-chart" href="' + qhref(x.t.s) + '" aria-label="Open ' + esc(x.t.s) + ' quote">' + miniChart(ser, up ? C.green : C.red) + "</a>" +
@@ -323,7 +325,7 @@
     var rows = hs.map(function (h) {
       var px = pm[h.symbol] ? Number(pm[h.symbol].price) : 0, val = px * h.shares, gain = val - Number(h.cost_basis), st = statBy(h.symbol);
       var t = findT(key(h.symbol));
-      return "<tr><td class=\"l\">" + symLink(h.symbol) + ' <span class="nm">' + esc(t ? t.name : (pm[h.symbol] || {}).name || "") + "</span></td><td>" + h.shares + "</td><td>" + n2(h.cost_basis / h.shares) + "</td><td>" + n2(px) + "</td>" +
+      return "<tr><td class=\"l\">" + symLink(h.symbol) + ' <span class="nm">' + esc(t ? t.name : (pm[h.symbol] || {}).name || "") + "</span></td><td>" + shs(h.shares) + "</td><td>" + n2(h.cost_basis / h.shares) + "</td><td>" + n2(px) + "</td>" +
         '<td class="' + (st ? cls(st.chgp) : "flat") + '">' + (st ? pctStr(st.chgp) : "") + "</td><td>" + money(val) + '</td><td class="' + cls(gain) + '">' + smoney(gain) + '</td><td class="' + cls(gain) + '">' + pctStr(pct(Number(h.cost_basis), val)) + "</td>" +
         (own ? '<td class="c">' + obtn("buy", h.symbol) + " " + obtn("sell", h.symbol) + "</td>" : "") + "</tr>";
     }).join("");
@@ -333,7 +335,7 @@
     var verb = o.side === "buy" ? "Buy" : "Sell";
     var status = o.status === "filled" ? '<span class="pill ok">Filled</span>' : o.status === "pending" ? '<span class="pill wait">Pending</span>' : '<span class="pill no">' + (o.status === "cancelled" ? "Cancelled" : "Rejected") + "</span>";
     var qty = o.status === "filled" ? o.filled_shares : o.shares, px = o.status === "filled" ? o.fill_price : o.placed_price;
-    return '<tr><td class="l">' + dateShort(o.placed_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + verb + "</b> " + symLink(o.symbol) + "</td><td>" + qty + "</td><td>" + (o.status === "filled" ? "" : "~") + n2(px) + "</td><td>" + money(qty * px) + '</td><td class="l">' + status + (o.note ? ' <span class="nm">' + esc(o.note) + "</span>" : "") + "</td>" +
+    return '<tr><td class="l">' + dateShort(o.placed_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + verb + "</b> " + symLink(o.symbol) + "</td><td>" + shs(qty) + "</td><td>" + (o.status === "filled" ? "" : "~") + n2(px) + "</td><td>" + money(qty * px) + '</td><td class="l">' + status + (o.note ? ' <span class="nm">' + esc(o.note) + "</span>" : "") + "</td>" +
       (withCancel ? '<td class="c"><button type="button" class="linkbtn sm" data-cancel="' + o.id + '">Cancel</button></td>' : "") + "</tr>";
   }
 
@@ -387,7 +389,7 @@
         else if (!feed || !feed.length) side += '<div class="empty">No trades have filled yet.</div>';
         else side += feed.map(function (f) {
           var who = f.profiles ? f.profiles.display_name : "Someone";
-          return '<div class="story"><div class="meta">' + symLink(f.symbol) + " &nbsp;&middot;&nbsp; " + dateShort(f.filled_at) + '</div><div class="hl"><span class="ar" style="color:' + (f.side === "buy" ? C.green : C.red) + '">' + (f.side === "buy" ? "▲" : "▼") + "</span>" + esc(who) + (f.side === "buy" ? " bought " : " sold ") + f.filled_shares + " " + esc(f.symbol) + '</div><div class="bd">at ' + n2(f.fill_price) + " a share, " + money(f.filled_shares * f.fill_price) + " total.</div></div>";
+          return '<div class="story"><div class="meta">' + symLink(f.symbol) + " &nbsp;&middot;&nbsp; " + dateShort(f.filled_at) + '</div><div class="hl"><span class="ar" style="color:' + (f.side === "buy" ? C.green : C.red) + '">' + (f.side === "buy" ? "▲" : "▼") + "</span>" + esc(who) + (f.side === "buy" ? " bought " : " sold ") + shs(f.filled_shares) + " " + esc(f.symbol) + '</div><div class="bd">at ' + n2(f.fill_price) + " a share, " + money(f.filled_shares * f.fill_price) + " total.</div></div>";
         }).join("");
         return '<div class="pagehead stacked"><h1>Leaderboard</h1><p>' + (start ? "Everyone starts with " + money(start) + " in play money. " : "") + "Ranked by account value: cash plus shares at the latest LSX price.</p></div>" +
           '<div class="lsx-home"><div class="lsx-main"><div class="h2">Standings' + (lb.length ? ' <span class="h2-count">' + lb.length + (lb.length === 1 ? " player" : " players") + "</span>" : "") + "</div>" + table + (me ? '<div class="note">Click a player to see their holdings.</div>' : "") + '</div><aside class="lsx-side">' + side + "</aside></div>";
@@ -407,7 +409,7 @@
           '<div class="scards">' + card("Account value", money(total)) + card("Total gain", smoney(gain), pctStr(pct(Number(p.start_cash), total)), cls(gain)) + card("Cash", money(Number(p.cash))) + card("Positions", String(hs.length)) + "</div>" +
           '<div class="h2 mt">Holdings</div>' + holdingsTable(hs, pm, false);
         if (tr.length) h += '<div class="h2 mt">Recent trades</div><div class="tw"><table><thead><tr><th class="l">Filled</th><th class="l">Trade</th><th>Shares</th><th>Price</th><th>Total</th></tr></thead><tbody>' +
-          tr.map(function (o) { return '<tr><td class="l">' + dateShort(o.filled_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + (o.side === "buy" ? "Bought" : "Sold") + "</b> " + symLink(o.symbol) + "</td><td>" + o.filled_shares + "</td><td>" + n2(o.fill_price) + "</td><td>" + money(o.filled_shares * o.fill_price) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+          tr.map(function (o) { return '<tr><td class="l">' + dateShort(o.filled_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + (o.side === "buy" ? "Bought" : "Sold") + "</b> " + symLink(o.symbol) + "</td><td>" + shs(o.filled_shares) + "</td><td>" + n2(o.fill_price) + "</td><td>" + money(o.filled_shares * o.fill_price) + "</td></tr>"; }).join("") + "</tbody></table></div>";
         return h;
       });
     });
@@ -507,7 +509,7 @@
   function ticketPrice() { var s = ticket.t.series; return s[s.length - 1].c; }
   function maxShares() {
     if (!ticket.info) return 0;
-    return ticket.side === "buy" ? Math.max(0, Math.floor(ticket.info.power / ticketPrice())) : ticket.info.sellable;
+    return ticket.side === "buy" ? Math.max(0, Math.floor((ticket.info.power / ticketPrice()) * 1e4) / 1e4) : ticket.info.sellable;
   }
   function drawTicket() {
     var tk = ticket, t = tk.t, h;
@@ -517,7 +519,7 @@
     if (!t) h = '<p class="t-note">' + esc(tk.sym) + " is not trading yet. It opens once it has a price.</p>";
     else if (!ACCT.user()) h = '<p class="t-note">Sign in to trade with play money. ' + esc(FILL_RULE) + '</p><button type="button" class="gbtn full" data-signin autofocus>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
     else if (tk.done) {
-      h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (tk.done.side === "buy" ? "Buy " : "Sell ") + tk.done.shares + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
+      h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (tk.done.side === "buy" ? "Buy " : "Sell ") + shs(tk.done.shares) + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
     } else {
       var buy = tk.side === "buy";
       // The Buy/Sell switch stays in place when the side changes, so its pill can slide; only .t-body is redrawn.
@@ -531,10 +533,10 @@
   }
   function ticketBody() {
     var tk = ticket, info = tk.info, buy = tk.side === "buy";
-    return '<label class="t-lbl" for="t-shares">Shares</label><div class="t-row"><input id="t-shares" type="number" min="1" step="1" inputmode="numeric" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
+    return '<label class="t-lbl" for="t-shares">Shares <span class="t-hint">Fractions OK</span></label><div class="t-row"><input id="t-shares" type="number" min="0" step="any" inputmode="decimal" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
       '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
       '<div class="kv"><span>' + (buy ? "Estimated cost" : "Estimated proceeds") + '</span><span id="t-est">\u2013</span></div>' +
-      '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : String(info.sellable)) : "\u2026") + "</span></div>" +
+      '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : shs(info.sellable)) : "\u2026") + "</span></div>" +
       '<p class="t-note">' + esc(FILL_RULE) + "</p>" +
       '<p class="t-err" id="t-err" role="alert">' + esc(tk.err) + "</p>" +
       '<button type="submit" class="obtn ' + (buy ? "buy" : "sell") + ' solid full" id="t-go"' + (tk.busy ? " disabled" : "") + ">" + (tk.busy ? "Placing\u2026" : "Place " + tk.side + " order") + "</button>";
@@ -555,7 +557,7 @@
     var est = document.getElementById("t-est"), inp = document.getElementById("t-shares");
     if (!est || !inp) return;
     var n = Number(inp.value);
-    est.textContent = inp.value && Number.isInteger(n) && n > 0 ? money(n * ticketPrice()) : "–";
+    est.textContent = inp.value && n > 0 ? money(n * ticketPrice()) : "–";
   }
   dlg.addEventListener("input", function (e) { if (e.target.id === "t-shares") { ticket.shares = e.target.value; ticket.err = ""; document.getElementById("t-err").textContent = ""; updateEstimate(); } });
   dlg.addEventListener("click", function (e) {
@@ -569,8 +571,8 @@
   dlg.addEventListener("submit", function (e) {
     e.preventDefault();
     var tk = ticket, n = Number(tk.shares);
-    if (!tk.shares || !Number.isInteger(n) || n < 1) { tk.err = "Enter a whole number of shares."; drawTicket(); return; }
-    if (tk.info && n > maxShares()) { tk.err = tk.side === "buy" ? "That costs more than your buying power of " + money(tk.info.power) + "." : "You can sell at most " + tk.info.sellable + " shares."; drawTicket(); return; }
+    if (!tk.shares || !(n > 0) || Math.round(n * 1e4) / 1e4 !== n) { tk.err = "Enter more than 0 shares, with up to 4 decimal places."; drawTicket(); return; }
+    if (tk.info && n > maxShares()) { tk.err = tk.side === "buy" ? "That costs more than your buying power of " + money(tk.info.power) + "." : "You can sell at most " + shs(tk.info.sellable) + " shares."; drawTicket(); return; }
     tk.busy = true; tk.err = ""; drawTicket();
     ACCT.placeOrder(tk.t.s, tk.side, n).then(function (o) {
       if (tk !== ticket) return;
