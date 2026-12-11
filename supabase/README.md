@@ -52,4 +52,5 @@ Both values are meant to be public: the database rules stop anyone from changing
 - **Check price syncing:** run `select * from settings;`. `last_sync` should be within the last 10 minutes and `last_sync_error` should be empty.
 - **Give someone a do-over:** run `update profiles set cash = start_cash where display_name = '...'; delete from holdings where user_id = '...';`
 - **Remove a player:** go to **Authentication > Users** and delete them. Their profile, holdings and orders are deleted too.
+- **Don't delete rows from `profiles` in the table editor to remove someone.** Their sign-in still exists, and the next time they sign in they get a fresh profile with starting cash. That's a handy way to reset one player, but it isn't a removal.
 - **Pausing:** free projects pause after about a week with no visits. Supabase emails a warning first, and you can restore the project from the dashboard.

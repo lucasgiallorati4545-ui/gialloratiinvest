@@ -99,21 +99,46 @@ create policy "orders readable" on public.orders for select to authenticated
 
 -- ---------------------------------------------------------------- new player
 
-create or replace function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
+-- First name and last initial, never the email address.
+create or replace function public.name_from_meta(meta jsonb) returns text
+language plpgsql immutable as $$
 declare
-  full_name text := trim(coalesce(new.raw_user_meta_data ->> 'full_name', new.raw_user_meta_data ->> 'name', ''));
+  full_name text := trim(coalesce(meta ->> 'full_name', meta ->> 'name', ''));
   first text := split_part(full_name, ' ', 1);
   last text := nullif(regexp_replace(full_name, '^.*\s', ''), full_name);
-  start numeric := (select starting_cash from settings);
-  shown text;
 begin
-  -- First name and last initial, never the email address.
-  shown := coalesce(nullif(first, ''), 'Player') || coalesce(' ' || left(last, 1) || '.', '');
+  return left(coalesce(nullif(first, ''), 'Player') || coalesce(' ' || left(last, 1) || '.', ''), 24);
+end $$;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare start numeric := (select starting_cash from settings);
+begin
   insert into profiles (id, display_name, cash, start_cash)
-  values (new.id, left(shown, 24), start, start)
+  values (new.id, name_from_meta(new.raw_user_meta_data), start, start)
   on conflict (id) do nothing;
   return new;
+end $$;
+
+-- Gets the signed-in player's profile, creating a fresh one if it is missing
+-- (for example after the row was deleted in the table editor).
+create or replace function public.ensure_profile() returns public.profiles
+language plpgsql security definer set search_path = public as $$
+declare
+  p profiles;
+  meta jsonb;
+  start numeric := (select starting_cash from settings);
+begin
+  if auth.uid() is null then raise exception 'Sign in first.'; end if;
+  select * into p from profiles where id = auth.uid();
+  if found then return p; end if;
+  select raw_user_meta_data into meta from auth.users where id = auth.uid();
+  if not found then raise exception 'This sign-in no longer exists. Sign in again.'; end if;
+  insert into profiles (id, display_name, cash, start_cash)
+  values (auth.uid(), name_from_meta(meta), start, start)
+  on conflict (id) do nothing;
+  select * into p from profiles where id = auth.uid();
+  return p;
 end $$;
 
 drop trigger if exists on_auth_user_created on auth.users;
@@ -326,6 +351,8 @@ revoke select on public.settings from anon, authenticated;
 revoke all on function public.fill_orders(boolean) from public, anon, authenticated;
 revoke all on function public.sync_prices() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.ensure_profile() from public, anon;
+grant execute on function public.ensure_profile() to authenticated;
 revoke all on function public.place_order(text, text, int) from public, anon;
 revoke all on function public.cancel_order(bigint) from public, anon;
 revoke all on function public.set_display_name(text) from public, anon;

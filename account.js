@@ -105,7 +105,11 @@
     profile: function (force) {
       if (!uid()) return Promise.resolve(null);
       if (profile && !force) return Promise.resolve(profile);
-      return api("/rest/v1/profiles?id=eq." + enc(uid()) + "&select=*").then(function (rows) { profile = rows && rows[0] || null; return profile; });
+      // ensure_profile recreates a missing profile, so a deleted row never leaves a player stuck.
+      return rpc("ensure_profile").then(function (p) { profile = p && p.id ? p : null; return profile; }, function (e) {
+        if (/no longer exists/.test(e.message)) setSession(null);
+        throw e;
+      });
     },
     cachedProfile: function () { return profile; },
     prices: function () { return api("/rest/v1/prices?select=symbol,name,price,price_date,updated_at"); },
