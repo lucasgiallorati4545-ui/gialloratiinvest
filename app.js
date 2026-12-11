@@ -371,9 +371,9 @@
         var rows = lb.map(function (x, i) {
           var mine = me && x.user_id === me.id;
           return "<tr" + (me ? ' class="click' + (mine ? " me" : "") + '" data-href="#/player/' + esc(x.user_id) + '"' : "") + '><td class="c">' + rankChip(i) + '</td><td class="l"><b class="pname">' + esc(x.display_name) + "</b>" + (mine ? ' <span class="you">You</span>' : "") + "</td>" +
-            "<td><b>" + money(Number(x.total)) + '</b></td><td class="' + cls(x.gain) + '">' + smoney(Number(x.gain)) + '</td><td class="' + cls(x.gain) + '">' + arrow(x.gain) + " " + pctStr(Number(x.gain_pct)) + "</td><td>" + money(Number(x.cash)) + "</td><td>" + x.positions + "</td><td>" + x.trades + "</td></tr>";
+            "<td><b>" + money(Number(x.total)) + '</b></td><td class="' + cls(x.gain) + '">' + smoney(Number(x.gain)) + '</td><td class="' + cls(x.gain) + '">' + arrow(x.gain) + " " + pctStr(Number(x.gain_pct)) + "</td><td class=\"hide-sm\">" + money(Number(x.cash)) + "</td><td class=\"hide-sm\">" + x.positions + "</td><td>" + x.trades + "</td></tr>";
         }).join("");
-        var table = lb.length ? '<div class="tw"><table class="lb"><thead><tr><th class="c">Rank</th><th class="l">Player</th><th>Account value</th><th>Gain</th><th>Gain %</th><th>Cash</th><th>Positions</th><th>Trades</th></tr></thead><tbody>' + rows + "</tbody></table></div>" :
+        var table = lb.length ? '<div class="tw"><table class="lb"><thead><tr><th class="c">Rank</th><th class="l">Player</th><th>Account value</th><th>Gain</th><th>Gain %</th><th class="hide-sm">Cash</th><th class="hide-sm">Positions</th><th>Trades</th></tr></thead><tbody>' + rows + "</tbody></table></div>" :
           '<div class="empty">No players yet. Be the first: sign in and place a trade.</div>';
         var side = '<div class="h2">Recent trades</div>';
         if (!me) side += '<div class="empty">Sign in to see what your friends are buying and selling.</div><button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
@@ -624,7 +624,13 @@
     if (e.key === "Enter") { var m = matches(); if (m.length) { location.hash = qhref(m[0].t.s); q.value = ""; results.hidden = true; } }
     if (e.key === "Escape") { q.value = ""; results.hidden = true; }
   });
-  results.addEventListener("click", function () { q.value = ""; results.hidden = true; });
+  results.addEventListener("click", function () { q.value = ""; results.hidden = true; closeSearch(); });
+  // Phones: the magnifier button opens the search box over the header bar.
+  var searchBox = document.querySelector(".search");
+  function closeSearch() { searchBox.classList.remove("open"); }
+  document.getElementById("searchbtn").addEventListener("click", function () { searchBox.classList.add("open"); q.focus(); });
+  q.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== q && !q.value) closeSearch(); }, 250); });
+  q.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Enter") { closeSearch(); q.blur(); } });
   document.addEventListener("click", function (e) { if (!e.target.closest(".search")) results.hidden = true; });
 
   route();
