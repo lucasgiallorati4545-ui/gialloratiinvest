@@ -292,13 +292,14 @@
   }
 
   // ---------- accounts: portfolio, leaderboard, players ----------
-  var GOOGLE_G = '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+  var GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
   var FILL_RULE = "Orders fill at the next price update for that ticker or the 9:30 AM (Eastern) market open, whichever comes first.";
   var loadSeq = 0;
 
   function signInCard(title, msg) {
-    return '<div class="signin-card"><h1>' + esc(title) + "</h1><p>" + esc(msg) + '</p><button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>" +
-      '<p class="note">Play money only. Other players see your first name and last initial, never your email.</p></div>';
+    return '<div class="signin-card"><div class="sc-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5l5.5-5.5 4 4L20.5 8"/><path d="M14.5 8h6v6"/></svg></div>' +
+      "<h1>" + esc(title) + '</h1><p class="sc-lede">' + esc(msg) + '</p><button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>" +
+      '<p class="sc-fine">Play money only. Other players see your first name and last initial, never your email.</p></div>';
   }
   function errorBox(msg) { return '<div class="notice"><b>Something went wrong.</b><div>' + esc(msg) + "</div></div>"; }
   function asyncView(loader) {
