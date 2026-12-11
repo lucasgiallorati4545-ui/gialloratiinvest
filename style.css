@@ -350,11 +350,14 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
 .x { display: grid; place-items: center; padding: 0; border: none; background: var(--soft); color: var(--dim); width: 32px; height: 32px; border-radius: 50%; cursor: pointer; flex: none; }
 .x:hover { color: var(--text); background: var(--line); }
 .x svg { display: block; }
-.seg2 { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
-.seg2 button { border: none; background: none; padding: 8px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--dim); cursor: pointer; }
-.seg2 button.on { background: var(--green); color: #fff; }
-.seg2 button.on.sell { background: var(--red); }
+/* Buy/Sell switch: one pill slides between the halves and shifts green to red. */
+.seg2 { --seg-ease: cubic-bezier(0.3, 0, 0.15, 1); position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin-bottom: 14px; }
+.seg2::before { content: ""; position: absolute; z-index: -1; top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 999px; background: var(--green); transition: transform 340ms var(--seg-ease), background-color 340ms var(--seg-ease); }
+.seg2[data-side="sell"]::before { transform: translateX(100%); background: var(--red); }
+.seg2 button { border: none; background: none; padding: 8px; border-radius: 999px; font-size: 14px; font-weight: 700; color: var(--dim); cursor: pointer; transition: color 340ms var(--seg-ease); }
+.seg2 button.on { color: #fff; }
 [data-theme="dark"] .seg2 button.on { color: #0b1210; }
+@media (prefers-reduced-motion: reduce) { .seg2::before, .seg2 button { transition: none; } }
 .t-lbl { display: block; font-size: 13px; font-weight: 700; margin-bottom: 4px; }
 .t-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 .t-row input { flex: 1; font-size: 18px; padding: 8px 12px; min-width: 0; }

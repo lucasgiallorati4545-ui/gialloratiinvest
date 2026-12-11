@@ -519,17 +519,36 @@
     else if (tk.done) {
       h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (tk.done.side === "buy" ? "Buy " : "Sell ") + tk.done.shares + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
     } else {
-      var info = tk.info, buy = tk.side === "buy";
-      h = '<form class="t-form" novalidate><div class="seg2" role="group" aria-label="Order side"><button type="button" data-side="buy" class="' + (buy ? "on" : "") + '" aria-pressed="' + buy + '">Buy</button><button type="button" data-side="sell" class="' + (!buy ? "on sell" : "") + '" aria-pressed="' + !buy + '">Sell</button></div>' +
-        '<label class="t-lbl" for="t-shares">Shares</label><div class="t-row"><input id="t-shares" type="number" min="1" step="1" inputmode="numeric" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
-        '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
-        '<div class="kv"><span>' + (buy ? "Estimated cost" : "Estimated proceeds") + '</span><span id="t-est">–</span></div>' +
-        '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : String(info.sellable)) : "…") + "</span></div>" +
-        '<p class="t-note">' + esc(FILL_RULE) + "</p>" +
-        '<p class="t-err" id="t-err" role="alert">' + esc(tk.err) + "</p>" +
-        '<button type="submit" class="obtn ' + (buy ? "buy" : "sell") + ' solid full" id="t-go"' + (tk.busy ? " disabled" : "") + ">" + (tk.busy ? "Placing…" : "Place " + tk.side + " order") + "</button></form>";
+      var buy = tk.side === "buy";
+      // The Buy/Sell switch stays in place when the side changes, so its pill can slide; only .t-body is redrawn.
+      h = '<form class="t-form" novalidate><div class="seg2" role="group" aria-label="Order side" data-side="' + tk.side + '">' +
+        '<button type="button" data-side="buy" class="' + (buy ? "on" : "") + '" aria-pressed="' + buy + '">Buy</button>' +
+        '<button type="button" data-side="sell" class="' + (!buy ? "on" : "") + '" aria-pressed="' + !buy + '">Sell</button></div>' +
+        '<div class="t-body">' + ticketBody() + "</div></form>";
     }
     dlg.innerHTML = '<div class="trade-in">' + head + h + "</div>";
+    updateEstimate();
+  }
+  function ticketBody() {
+    var tk = ticket, info = tk.info, buy = tk.side === "buy";
+    return '<label class="t-lbl" for="t-shares">Shares</label><div class="t-row"><input id="t-shares" type="number" min="1" step="1" inputmode="numeric" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
+      '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
+      '<div class="kv"><span>' + (buy ? "Estimated cost" : "Estimated proceeds") + '</span><span id="t-est">\u2013</span></div>' +
+      '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : String(info.sellable)) : "\u2026") + "</span></div>" +
+      '<p class="t-note">' + esc(FILL_RULE) + "</p>" +
+      '<p class="t-err" id="t-err" role="alert">' + esc(tk.err) + "</p>" +
+      '<button type="submit" class="obtn ' + (buy ? "buy" : "sell") + ' solid full" id="t-go"' + (tk.busy ? " disabled" : "") + ">" + (tk.busy ? "Placing\u2026" : "Place " + tk.side + " order") + "</button>";
+  }
+  function setSide(side) {
+    var seg = dlg.querySelector(".seg2"), body = dlg.querySelector(".t-body");
+    ticket.side = side; ticket.err = "";
+    if (!seg || !body) { drawTicket(); return; }
+    seg.setAttribute("data-side", side);
+    seg.querySelectorAll("button").forEach(function (b) {
+      var on = b.getAttribute("data-side") === side;
+      b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+    });
+    body.innerHTML = ticketBody();
     updateEstimate();
   }
   function updateEstimate() {
@@ -544,7 +563,7 @@
     var el = e.target.closest("[data-side],[data-max],[data-close]");
     if (!el) return;
     if (el.hasAttribute("data-close")) { closeTrade(); return; }
-    if (el.hasAttribute("data-side")) { ticket.side = el.getAttribute("data-side"); ticket.err = ""; drawTicket(); return; }
+    if (el.hasAttribute("data-side")) { if (el.getAttribute("data-side") !== ticket.side) setSide(el.getAttribute("data-side")); return; }
     if (el.hasAttribute("data-max")) { ticket.shares = String(maxShares() || ""); drawTicket(); }
   });
   dlg.addEventListener("submit", function (e) {
