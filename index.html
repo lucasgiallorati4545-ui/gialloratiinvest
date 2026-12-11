@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="LSX, the Lucas Stock Exchange. A play-money market for Lucas Giallorati's grades, business, Scouts and hobbies. No real money or real shares.">
+  <meta name="theme-color" content="#ffffff">
+  <title>LSX &middot; Lucas Stock Exchange</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <a class="brand" href="#/" aria-label="LSX, Lucas Stock Exchange. Home">
+        <svg viewBox="0 0 182 48" height="44" role="img" aria-label="LSX, Lucas Stock Exchange">
+          <rect x="0" y="0" width="48" height="48" rx="10.5" ry="10.5" fill="#0f1b2d"/>
+          <path d="M8 14.5 C8.5 21 12 25.5 17.5 25.5 C21.5 25.5 23.5 28.5 25.5 34.5 M25.5 34.5 L32.5 24 L37 27.5 L41.5 15.5" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="41" cy="11.5" r="3.1" fill="#c8782a"/>
+          <text x="58" y="31" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="34" letter-spacing="-1.4" fill="#0f1b2d">LSX</text>
+          <text x="58.5" y="42.5" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="7.6" letter-spacing="0.9" fill="#5f6670">LUCAS STOCK EXCHANGE</text>
+        </svg>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a href="#/" data-nav="markets">Markets</a>
+        <a href="#/capital" data-nav="capital">Lucas Capital</a>
+        <a href="#/shares" data-nav="shares">Request shares</a>
+        <div class="search">
+          <input id="q" type="search" placeholder="Find a ticker" aria-label="Find a ticker" autocomplete="off">
+          <div id="results" class="results" hidden></div>
+        </div>
+      </nav>
+    </div>
+    <div class="dateline"><span id="dl-left"></span><span id="dl-right"></span></div>
+  </div>
+  <div class="wrap"><div id="tape" class="tape"></div></div>
+  <main class="wrap" id="view" style="max-width:1600px;margin:0 auto">
+    <noscript><p>This page needs JavaScript to draw the charts. You can still <a href="/order/">place an order</a>.</p></noscript>
+  </main>
+  <div class="wrap">
+    <div class="sitefoot">Class tickers trade at real grade percent. $LUCAS is the Lucas Portfolio Index. $LGWW, $EGL, $GOLF and $SNOW use example data. Play money only. <a href="/order/">Place an order</a>.</div>
+  </div>
+  <script src="/data.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

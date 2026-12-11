@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Order Received &middot; LSX &middot; Lucas Stock Exchange</title>
+  <style>
+    :root { --navy: #0f1b2d; --walnut: #c8782a; --paper: #ffffff; --muted: #55534d; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: #1c1c1a;
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 40px; }
+    header { padding-top: 26px; text-align: center; }
+    .dateline {
+      border-top: 1px solid var(--navy);
+      border-bottom: 1px solid var(--navy);
+      padding: 4px 0;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      font-variant: small-caps;
+      color: var(--navy);
+    }
+    h1.masthead {
+      margin: 14px 0 2px;
+      font-weight: 700;
+      font-size: clamp(30px, 6.5vw, 52px);
+      line-height: 1.1;
+      color: var(--navy);
+    }
+    .publisher { margin: 0 0 10px; font-size: 13px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+    .double-rule { border-top: 3px solid var(--navy); border-bottom: 1px solid var(--navy); height: 6px; }
+    main { padding-top: 30px; text-align: center; }
+    h2 { margin: 0 0 8px; font-size: 30px; color: var(--navy); }
+    .stamp {
+      display: inline-block;
+      border-top: 1px solid var(--navy);
+      border-bottom: 1px solid var(--navy);
+      padding: 6px 0;
+      margin: 14px 0 18px;
+      font-size: 14px;
+      letter-spacing: 0.12em;
+      font-variant: small-caps;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    main p { max-width: 520px; margin: 0 auto 12px; }
+    a { color: var(--navy); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    a:focus-visible { outline: 2px solid var(--walnut); outline-offset: 2px; }
+    footer {
+      margin-top: 40px;
+      border-top: 3px solid var(--navy);
+      padding-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    footer .pub { letter-spacing: 0.22em; text-transform: uppercase; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="dateline">Order Desk</div>
+      <img src="/logo.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48" style="display: block; height: 56px; width: auto; margin: 14px auto 0;">
+      <p class="publisher">Giallorati Invest</p>
+      <div class="double-rule" aria-hidden="true"></div>
+    </header>
+
+    <main>
+      <h2>Your order has been placed.</h2>
+      <div class="stamp">Play money. No real money or real shares.</div>
+      <p>Thanks. Lucas personally confirms each order by email, so watch your inbox.</p>
+      <p><a href="/order/">Back to the order ticket</a> &middot; <a href="/">Back to the markets</a></p>
+    </main>
+
+    <footer>
+      <div class="pub">Giallorati Invest</div>
+      <p>Play money. No real money or real shares.</p>
+    </footer>
+  </div>
+</body>
+</html>

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Place a play-money buy or sell order on the LSX, Lucas Stock Exchange. Play money only. No real money or real shares.">
+  <meta name="robots" content="noindex">
+  <title>Place Order &middot; LSX &middot; Lucas Stock Exchange</title>
+  <style>
+    :root {
+      --navy: #0f1b2d;
+      --walnut: #c8782a;
+      --paper: #ffffff;
+      --ink: #1c1c1a;
+      --muted: #55534d;
+      --rule: #c9c6bd;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 18px 40px; }
+
+    /* Masthead */
+    header { padding-top: 26px; text-align: center; }
+    .dateline {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      border-top: 1px solid var(--navy);
+      border-bottom: 1px solid var(--navy);
+      padding: 4px 0;
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      font-variant: small-caps;
+      color: var(--navy);
+    }
+    h1.masthead {
+      margin: 14px 0 2px;
+      font-weight: 700;
+      font-size: clamp(30px, 6.5vw, 52px);
+      line-height: 1.1;
+      letter-spacing: 0.01em;
+      color: var(--navy);
+    }
+    .publisher {
+      margin: 0 0 10px;
+      font-size: 13px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .double-rule { border-top: 3px solid var(--navy); border-bottom: 1px solid var(--navy); height: 6px; }
+
+    main { padding-top: 22px; }
+    h2 {
+      margin: 0 0 4px;
+      font-size: 28px;
+      line-height: 1.2;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .dek { margin: 0 0 16px; font-style: italic; color: var(--muted); }
+
+    .notice {
+      border-top: 1px solid var(--navy);
+      border-bottom: 1px solid var(--navy);
+      border-left: 4px solid var(--walnut);
+      padding: 10px 14px;
+      margin: 0 0 22px;
+    }
+    .notice strong { display: block; color: var(--navy); }
+    .notice p { margin: 2px 0 0; }
+
+    form { border-top: 1px solid var(--rule); padding-top: 6px; }
+    .field { margin: 18px 0; }
+    label {
+      display: block;
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      font-variant: small-caps;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .opt { font-weight: 400; color: var(--muted); letter-spacing: 0.04em; }
+    input[type="text"], input[type="email"], input[type="number"], select, textarea {
+      display: block;
+      width: 100%;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+      border: 1px solid var(--navy);
+      border-radius: 0;
+      padding: 9px 10px;
+    }
+    textarea { min-height: 96px; resize: vertical; }
+    input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--walnut);
+      outline-offset: 2px;
+    }
+    .hint { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+
+    /* Side: square segmented radios */
+    fieldset.side { border: 0; margin: 18px 0; padding: 0; min-width: 0; }
+    fieldset.side legend {
+      padding: 0;
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      font-variant: small-caps;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .seg { display: grid; grid-template-columns: 1fr 1fr; max-width: 360px; border: 1px solid var(--navy); }
+    .seg input { position: absolute; width: 1px; height: 1px; opacity: 0; margin: 0; }
+    .seg label {
+      margin: 0;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 16px;
+      letter-spacing: 0.14em;
+      cursor: pointer;
+      background: #fff;
+      color: var(--navy);
+      user-select: none;
+    }
+    .seg label + input + label { border-left: 1px solid var(--navy); }
+    .seg input:checked + label { background: var(--navy); color: var(--paper); }
+    .seg input:focus-visible + label { outline: 2px solid var(--walnut); outline-offset: -4px; }
+    .seg input:disabled + label { color: #a3a099; background: #efeee9; cursor: not-allowed; text-decoration: line-through; }
+    .seg-note { margin: 4px 0 0; font-size: 14px; color: var(--walnut); font-style: italic; }
+    .seg-note[hidden] { display: none; }
+
+    .summary {
+      margin: 22px 0 0;
+      border-top: 1px solid var(--navy);
+      border-bottom: 1px solid var(--navy);
+      padding: 8px 0;
+      font-size: 16px;
+    }
+    .summary .lbl { font-variant: small-caps; letter-spacing: 0.1em; font-weight: 700; color: var(--navy); margin-right: 8px; }
+
+    .botcheck { display: none !important; }
+
+    button {
+      display: inline-block;
+      font-family: Georgia, "Times New Roman", Times, serif;
+      font-size: 16px;
+      letter-spacing: 0.12em;
+      font-variant: small-caps;
+      font-weight: 700;
+      color: var(--paper);
+      background: var(--navy);
+      border: 1px solid var(--navy);
+      border-radius: 0;
+      padding: 11px 26px;
+      cursor: pointer;
+    }
+    button:hover { background: #1b2c45; }
+
+    .listings { margin-top: 34px; }
+    .listings h3 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      letter-spacing: 0.12em;
+      font-variant: small-caps;
+      color: var(--navy);
+      border-bottom: 1px solid var(--navy);
+      padding-bottom: 4px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+    th { font-variant: small-caps; letter-spacing: 0.08em; font-weight: 700; color: var(--muted); }
+    td.sym { font-weight: 700; color: var(--navy); white-space: nowrap; }
+    tr.pre td { color: var(--muted); font-style: italic; }
+    tr.pre td.sym { color: var(--muted); }
+
+    footer {
+      margin-top: 36px;
+      border-top: 3px solid var(--navy);
+      padding-top: 10px;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+    footer .pub { letter-spacing: 0.22em; text-transform: uppercase; }
+
+    @media (max-width: 520px) {
+      .row { grid-template-columns: 1fr; }
+      .dateline { flex-direction: column; text-align: center; gap: 0; }
+      button[type="submit"] { width: 100%; }
+      .seg { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="dateline">
+        <span>Order Desk</span>
+        <span>Play Money Edition</span>
+      </div>
+      <a href="/" aria-label="Back to the Lucas Stock Exchange markets"><img src="/logo.svg" alt="LSX, Lucas Stock Exchange" width="182" height="48" style="display: block; height: 56px; width: auto; margin: 14px auto 0;"></a>
+      <p class="publisher">Giallorati Invest</p>
+      <div class="double-rule" aria-hidden="true"></div>
+    </header>
+
+    <main>
+      <h2>Place Order</h2>
+      <p class="dek">Write up your buy or sell order on the ticket below and it goes straight to Lucas.</p>
+
+      <div class="notice">
+        <strong>Play money. No real money or real shares.</strong>
+        <p>An order is not a real trade. Lucas personally confirms each order by email.</p>
+      </div>
+
+      <form action="https://api.web3forms.com/submit" method="POST">
+        <input type="hidden" name="access_key" value="f7df5a2d-0a64-4149-9919-34abb55b55f0">
+        <input type="hidden" name="subject" value="LSX share request">
+        <input type="hidden" name="from_name" value="LSX">
+        <input type="hidden" name="redirect" value="https://gialloratiinvest.com/order/thanks.html">
+        <input type="checkbox" name="botcheck" class="botcheck" style="display: none;" tabindex="-1" aria-hidden="true">
+
+        <fieldset class="side">
+          <legend>Side</legend>
+          <div class="seg">
+            <input type="radio" id="side-buy" name="side" value="Buy" required>
+            <label for="side-buy">Buy</label>
+            <input type="radio" id="side-sell" name="side" value="Sell" required>
+            <label for="side-sell">Sell</label>
+          </div>
+          <p class="seg-note" id="side-note" role="status" hidden></p>
+        </fieldset>
+
+        <div class="row">
+          <div class="field">
+            <label for="name">First name</label>
+            <input type="text" id="name" name="name" autocomplete="given-name" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" autocomplete="email" required>
+            <p class="hint" id="email-hint">Used only so Lucas can confirm your order.</p>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="ticker">Ticker</label>
+            <select id="ticker" name="ticker" required>
+              <option value="" selected disabled>Choose a ticker</option>
+              <!-- LSX:OPTIONS:START -->
+              <option value="$LUCAS">$LUCAS &mdash; Lucas Portfolio Index</option>
+              <option value="$LGWW">$LGWW &mdash; LG Woodworks</option>
+              <option value="$EGL">$EGL &mdash; Eagle Scout progress</option>
+              <option value="$SCI">$SCI &mdash; Chemistry</option>
+              <option value="$ECON">$ECON &mdash; Economics</option>
+              <option value="$MATH">$MATH &mdash; Algebra II</option>
+              <option value="$ENGL">$ENGL &mdash; English 11</option>
+              <option value="$PHOTO">$PHOTO &mdash; Photography I</option>
+              <option value="$GOLF">$GOLF &mdash; Golf</option>
+              <option value="$SNOW">$SNOW &mdash; Snowboarding</option>
+              <!-- LSX:OPTIONS:END -->
+            </select>
+          </div>
+          <div class="field">
+            <label for="shares">Number of shares</label>
+            <input type="number" id="shares" name="shares" min="1" max="1000" step="1" inputmode="numeric" required aria-describedby="shares-hint">
+            <p class="hint" id="shares-hint">A whole number from 1 to 1,000.</p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="note">Note <span class="opt">(optional)</span></label>
+          <textarea id="note" name="note" maxlength="1000"></textarea>
+        </div>
+
+        <button type="submit">Place order</button>
+      </form>
+
+      <p class="summary" id="summary" aria-live="polite"><span class="lbl">Order summary</span><span id="summary-text">Choose Buy or Sell, a ticker and a number of shares. Play money.</span></p>
+
+      <section class="listings" aria-labelledby="listings-h">
+        <h3 id="listings-h">Ticker Listings</h3>
+        <table>
+          <thead>
+            <tr><th scope="col">Symbol</th><th scope="col">Name</th><th scope="col">Status</th></tr>
+          </thead>
+          <tbody>
+            <!-- LSX:LISTINGS:START -->
+            <tr><td class="sym">$LUCAS</td><td>Lucas Portfolio Index</td><td>Open</td></tr>
+            <tr><td class="sym">$LGWW</td><td>LG Woodworks</td><td>Open</td></tr>
+            <tr><td class="sym">$EGL</td><td>Eagle Scout progress</td><td>Open</td></tr>
+            <tr><td class="sym">$SCI</td><td>Chemistry</td><td>Open</td></tr>
+            <tr><td class="sym">$ECON</td><td>Economics</td><td>Open</td></tr>
+            <tr><td class="sym">$MATH</td><td>Algebra II</td><td>Open</td></tr>
+            <tr><td class="sym">$ENGL</td><td>English 11</td><td>Open</td></tr>
+            <tr><td class="sym">$PHOTO</td><td>Photography I</td><td>Open</td></tr>
+            <tr><td class="sym">$GOLF</td><td>Golf</td><td>Open</td></tr>
+            <tr><td class="sym">$SNOW</td><td>Snowboarding</td><td>Open</td></tr>
+            <!-- LSX:LISTINGS:END -->
+          </tbody>
+        </table>
+      </section>
+    </main>
+
+    <footer>
+      <div class="pub">Giallorati Invest</div>
+      <p>Play money. No real money or real shares.</p>
+    </footer>
+  </div>
+<script>
+  (function () {
+    var form = document.querySelector('form');
+    var buy = document.getElementById('side-buy');
+    var sell = document.getElementById('side-sell');
+    var sideNote = document.getElementById('side-note');
+    var ticker = document.getElementById('ticker');
+    var shares = document.getElementById('shares');
+    var subject = form.querySelector('input[name="subject"]');
+    var summary = document.getElementById('summary-text');
+    var PRE_IPO = []; /* LSX:PREIPO */
+    var BASE_SUBJECT = 'LSX share request';
+
+    function side() { return buy.checked ? 'Buy' : (sell.checked ? 'Sell' : ''); }
+    function isPreIpo(v) { return PRE_IPO.indexOf(v) !== -1; }
+    function validShares() {
+      var n = Number(shares.value);
+      return shares.value !== '' && Number.isInteger(n) && n >= 1 && n <= 1000;
+    }
+    function showNote(msg) {
+      sideNote.textContent = msg || '';
+      sideNote.hidden = !msg;
+    }
+
+    // Pre-IPO tickers can be bought but not sold.
+    function enforceSellRule(switchedFromUrl) {
+      var pre = isPreIpo(ticker.value);
+      if (pre && sell.checked) {
+        buy.checked = true;
+        showNote(ticker.value + ' is pre-IPO and cannot be sold yet, so this order was switched to Buy.');
+      } else if (pre && switchedFromUrl) {
+        showNote(ticker.value + ' is pre-IPO and cannot be sold yet, so this order was switched to Buy.');
+      } else if (pre) {
+        showNote(ticker.value + ' is pre-IPO and cannot be sold yet.');
+      } else {
+        showNote('');
+      }
+      sell.disabled = pre;
+    }
+
+    function updateSummary() {
+      var sd = side(), t = ticker.value;
+      var sh = validShares() ? String(Number(shares.value)) : '';
+      if (!sd && !t && !sh) {
+        summary.textContent = 'Choose Buy or Sell, a ticker and a number of shares. Play money.';
+        return;
+      }
+      var parts = [sd || '[Buy or Sell]'];
+      parts.push(sh ? sh + (sh === '1' ? ' share' : ' shares') : '[number of shares]');
+      parts.push('of', t || '[ticker]');
+      var tail = t && isPreIpo(t) && sd !== 'Sell' ? ' at IPO price.' : ' at market.';
+      summary.textContent = parts.join(' ') + tail + ' Play money.';
+    }
+
+    function setSubject() {
+      var sd = side();
+      if (sd && ticker.value && validShares()) {
+        subject.value = BASE_SUBJECT + ': ' + sd.toUpperCase() + ' ' + Number(shares.value) + ' ' + ticker.value;
+      } else {
+        subject.value = BASE_SUBJECT;
+      }
+    }
+
+    // Prefill from URL: ?side=buy|sell&ticker=SCI&shares=10
+    var params = new URLSearchParams(window.location.search);
+    var pSide = (params.get('side') || '').trim().toLowerCase();
+    var pTicker = (params.get('ticker') || '').trim().toUpperCase().replace(/^\$/, '');
+    var pShares = (params.get('shares') || '').trim();
+
+    if (pTicker) {
+      for (var i = 0; i < ticker.options.length; i++) {
+        var v = ticker.options[i].value;
+        if (v && !ticker.options[i].disabled && v.toUpperCase().replace(/^\$/, '') === pTicker) {
+          ticker.value = v;
+          break;
+        }
+      }
+    }
+    if (pShares && /^\d+$/.test(pShares) && Number(pShares) >= 1 && Number(pShares) <= 1000) {
+      shares.value = String(Number(pShares));
+    }
+    if (pSide === 'buy') buy.checked = true;
+    if (pSide === 'sell') sell.checked = true;
+    var switchedFromUrl = pSide === 'sell' && isPreIpo(ticker.value);
+    if (switchedFromUrl) buy.checked = true;
+    enforceSellRule(switchedFromUrl);
+    updateSummary();
+
+    ticker.addEventListener('change', function () { enforceSellRule(false); updateSummary(); });
+    [buy, sell, shares].forEach(function (el) {
+      el.addEventListener('change', updateSummary);
+      el.addEventListener('input', updateSummary);
+    });
+    form.addEventListener('submit', setSubject);
+
+    // Focus the first empty required field.
+    if (window.location.search) {
+      if (!side()) { buy.focus(); return; }
+      var order = [document.getElementById('name'), document.getElementById('email'), ticker, shares];
+      for (var j = 0; j < order.length; j++) {
+        if (!order[j].value) { order[j].focus(); break; }
+      }
+    }
+  })();
+</script>
+</body>
+</html>
