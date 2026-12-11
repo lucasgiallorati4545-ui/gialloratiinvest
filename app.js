@@ -317,6 +317,11 @@
   function priceMap(rows) { var m = {}; (rows || []).forEach(function (p) { m[p.symbol] = p; }); return m; }
   function dateShort(iso) { return iso ? noYear(shortDate(String(iso).slice(0, 10))) : ""; }
   function symLink(sym) { return '<a class="symlink" href="' + qhref(sym) + '">' + esc(sym) + "</a>"; }
+  // Google profile photo over the player's initial; the initial shows if there is no photo or it fails to load.
+  function avatar(name, url, extra) {
+    return '<span class="pav' + (extra ? " " + extra : "") + '" aria-hidden="true">' + esc((name || "?").charAt(0).toUpperCase()) +
+      (url ? '<img src="' + esc(url) + '" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.remove()">' : "") + "</span>";
+  }
   function rankChip(i) { return '<span class="rank r' + Math.min(i + 1, 4) + '">' + (i + 1) + "</span>"; }
   function card(label, value, extra, klass) { return '<div class="scard"><div class="slabel">' + label + '</div><div class="sval ' + (klass || "") + '">' + value + "</div>" + (extra ? '<div class="sext">' + extra + "</div>" : "") + "</div>"; }
 
@@ -376,7 +381,7 @@
         var start = lb.length ? Number(lb[0].total) - Number(lb[0].gain) : 0;
         var rows = lb.map(function (x, i) {
           var mine = me && x.user_id === me.id;
-          return "<tr" + (me ? ' class="click' + (mine ? " me" : "") + '" data-href="#/player/' + esc(x.user_id) + '"' : "") + '><td class="c">' + rankChip(i) + '</td><td class="l"><b class="pname">' + esc(x.display_name) + "</b>" + (mine ? ' <span class="you">You</span>' : "") + "</td>" +
+          return "<tr" + (me ? ' class="click' + (mine ? " me" : "") + '" data-href="#/player/' + esc(x.user_id) + '"' : "") + '><td class="c">' + rankChip(i) + '</td><td class="l"><span class="pcell">' + avatar(x.display_name, x.avatar_url) + '<b class="pname">' + esc(x.display_name) + "</b>" + (mine ? '<span class="you">You</span>' : "") + "</span></td>" +
             "<td><b>" + money(Number(x.total)) + '</b></td><td class="' + cls(x.gain) + '">' + smoney(Number(x.gain)) + '</td><td class="' + cls(x.gain) + '">' + arrow(x.gain) + " " + pctStr(Number(x.gain_pct)) + "</td><td class=\"hide-sm\">" + money(Number(x.cash)) + "</td><td class=\"hide-sm\">" + x.positions + "</td><td>" + x.trades + "</td></tr>";
         }).join("");
         var table = lb.length ? '<div class="tw"><table class="lb"><thead><tr><th class="c">Rank</th><th class="l">Player</th><th>Account value</th><th>Gain</th><th>Gain %</th><th class="hide-sm">Cash</th><th class="hide-sm">Positions</th><th>Trades</th></tr></thead><tbody>' + rows + "</tbody></table></div>" :
@@ -405,7 +410,7 @@
         if (!p) return '<div class="stack"><h1>Player not found</h1><p><a href="#/leaderboard">Back to the leaderboard</a></p></div>';
         var invested = hs.reduce(function (a, h) { return a + (pm[h.symbol] ? pm[h.symbol].price * h.shares : 0); }, 0), total = Number(p.cash) + invested, gain = total - Number(p.start_cash);
         var h = '<div class="crumb"><a href="#/leaderboard">Leaderboard</a> &nbsp;/&nbsp; ' + esc(p.display_name) + "</div>" +
-          '<div class="pagehead"><h1>' + esc(p.display_name) + "</h1><p>Playing since " + esc(shortDate(String(p.created_at).slice(0, 10))) + ".</p></div>" +
+          '<div class="pagehead"><h1 class="ph-name">' + avatar(p.display_name, p.avatar_url, "lg") + esc(p.display_name) + "</h1><p>Playing since " + esc(shortDate(String(p.created_at).slice(0, 10))) + ".</p></div>" +
           '<div class="scards">' + card("Account value", money(total)) + card("Total gain", smoney(gain), pctStr(pct(Number(p.start_cash), total)), cls(gain)) + card("Cash", money(Number(p.cash))) + card("Positions", String(hs.length)) + "</div>" +
           '<div class="h2 mt">Holdings</div>' + holdingsTable(hs, pm, false);
         if (tr.length) h += '<div class="h2 mt">Recent trades</div><div class="tw"><table><thead><tr><th class="l">Filled</th><th class="l">Trade</th><th>Shares</th><th>Price</th><th>Total</th></tr></thead><tbody>' +
@@ -614,7 +619,7 @@
     var u = ACCT.user();
     if (!u) { acctEl.innerHTML = '<button type="button" class="signin" data-signin>Sign in</button>'; return; }
     var p = ACCT.cachedProfile(), name = p ? p.display_name : "";
-    acctEl.innerHTML = '<details class="menu"><summary aria-label="Account menu"><span class="av">' + esc((name || "?").charAt(0).toUpperCase()) + "</span></summary>" +
+    acctEl.innerHTML = '<details class="menu"><summary aria-label="Account menu">' + avatar(name, p && p.avatar_url, "av") + "</summary>" +
       '<div class="menu-pop"><div class="menu-name">' + esc(name || "Signed in") + "</div>" + (p ? '<div class="menu-cash">Cash ' + money(Number(p.cash)) + "</div>" : "") +
       '<a href="#/portfolio">My portfolio</a><a href="#/leaderboard">Leaderboard</a><button type="button" data-signout>Sign out</button></div></details>';
   }

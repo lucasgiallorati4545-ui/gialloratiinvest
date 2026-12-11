@@ -115,7 +115,7 @@
     prices: function () { return api("/rest/v1/prices?select=symbol,name,price,price_date,updated_at"); },
     holdings: function (userId) { return api("/rest/v1/holdings?user_id=eq." + enc(userId || uid()) + "&select=symbol,shares,cost_basis&order=symbol"); },
     myOrders: function () { return api("/rest/v1/orders?user_id=eq." + enc(uid()) + "&select=*&order=placed_at.desc&limit=60"); },
-    playerProfile: function (userId) { return api("/rest/v1/profiles?id=eq." + enc(userId) + "&select=id,display_name,cash,start_cash,created_at").then(function (r) { return r && r[0] || null; }); },
+    playerProfile: function (userId) { return api("/rest/v1/profiles?id=eq." + enc(userId) + "&select=id,display_name,avatar_url,cash,start_cash,created_at").then(function (r) { return r && r[0] || null; }); },
     playerTrades: function (userId) { return api("/rest/v1/orders?user_id=eq." + enc(userId) + "&status=eq.filled&select=symbol,side,filled_shares,fill_price,filled_at&order=filled_at.desc&limit=25"); },
     activity: function () { return api("/rest/v1/orders?status=eq.filled&select=symbol,side,filled_shares,fill_price,filled_at,user_id,profiles(display_name)&order=filled_at.desc&limit=25"); },
     leaderboard: function () { return rpc("leaderboard"); },

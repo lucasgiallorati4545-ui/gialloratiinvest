@@ -77,6 +77,8 @@ alter table public.orders alter column shares type numeric(14,4);
 alter table public.orders alter column filled_shares type numeric(14,4);
 alter table public.orders drop constraint if exists orders_shares_check;
 alter table public.orders add constraint orders_shares_check check (shares > 0 and shares <= 100000);
+-- Google profile photo, shown on the leaderboard.
+alter table public.profiles add column if not exists avatar_url text;
 
 create index if not exists orders_pending on public.orders (symbol) where status = 'pending';
 create index if not exists orders_user on public.orders (user_id, placed_at desc);
@@ -118,13 +120,30 @@ begin
   return left(coalesce(nullif(first, ''), 'Player') || coalesce(' ' || left(last, 1) || '.', ''), 24);
 end $$;
 
+-- The Google profile photo. Only Google's photo host is accepted, because players can edit
+-- their own sign-in metadata and the leaderboard should not load images from anywhere else.
+create or replace function public.avatar_from_meta(meta jsonb) returns text
+language sql immutable as $$
+  select u from (select coalesce(meta ->> 'avatar_url', meta ->> 'picture') u) x
+   where u ~ '^https://[a-z0-9-]+\.googleusercontent\.com/[^"''<>\s]*$' and length(u) <= 500;
+$$;
+
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare start numeric := (select starting_cash from settings);
 begin
-  insert into profiles (id, display_name, cash, start_cash)
-  values (new.id, name_from_meta(new.raw_user_meta_data), start, start)
+  insert into profiles (id, display_name, cash, start_cash, avatar_url)
+  values (new.id, name_from_meta(new.raw_user_meta_data), start, start, avatar_from_meta(new.raw_user_meta_data))
   on conflict (id) do nothing;
+  return new;
+end $$;
+
+-- Google sends the current photo on every sign-in; keep the profile's copy up to date.
+create or replace function public.handle_user_updated() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update profiles set avatar_url = avatar_from_meta(new.raw_user_meta_data)
+   where id = new.id and avatar_url is distinct from avatar_from_meta(new.raw_user_meta_data);
   return new;
 end $$;
 
@@ -142,8 +161,8 @@ begin
   if found then return p; end if;
   select raw_user_meta_data into meta from auth.users where id = auth.uid();
   if not found then raise exception 'This sign-in no longer exists. Sign in again.'; end if;
-  insert into profiles (id, display_name, cash, start_cash)
-  values (auth.uid(), name_from_meta(meta), start, start)
+  insert into profiles (id, display_name, cash, start_cash, avatar_url)
+  values (auth.uid(), name_from_meta(meta), start, start, avatar_from_meta(meta))
   on conflict (id) do nothing;
   select * into p from profiles where id = auth.uid();
   return p;
@@ -152,6 +171,14 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+drop trigger if exists on_auth_user_updated on auth.users;
+create trigger on_auth_user_updated after update of raw_user_meta_data on auth.users
+  for each row execute function public.handle_user_updated();
+
+-- Fill in photos for players who joined before photos were added.
+update public.profiles p set avatar_url = public.avatar_from_meta(u.raw_user_meta_data)
+  from auth.users u where u.id = p.id and p.avatar_url is null and public.avatar_from_meta(u.raw_user_meta_data) is not null;
 
 -- ---------------------------------------------------------------- player actions
 
@@ -223,12 +250,13 @@ begin
   update profiles set display_name = n where id = auth.uid();
 end $$;
 
--- Public leaderboard: names and totals only.
+-- Public leaderboard: names, photos and totals only.
+drop function if exists public.leaderboard();
 create or replace function public.leaderboard()
-returns table (user_id uuid, display_name text, cash numeric, invested numeric, total numeric,
+returns table (user_id uuid, display_name text, avatar_url text, cash numeric, invested numeric, total numeric,
                gain numeric, gain_pct numeric, positions int, trades int, joined timestamptz)
 language sql stable security definer set search_path = public as $$
-  select p.id, p.display_name, p.cash,
+  select p.id, p.display_name, p.avatar_url, p.cash,
          coalesce(h.v, 0),
          p.cash + coalesce(h.v, 0),
          p.cash + coalesce(h.v, 0) - p.start_cash,
@@ -240,7 +268,7 @@ language sql stable security definer set search_path = public as $$
     left join (select hh.user_id, round(sum(hh.shares * pr.price), 2) v, count(*) n
                  from holdings hh join prices pr using (symbol) group by hh.user_id) h
       on h.user_id = p.id
-   order by 5 desc, p.created_at;
+   order by 6 desc, p.created_at;
 $$;
 
 -- ---------------------------------------------------------------- order filling (server only)
@@ -360,6 +388,7 @@ revoke select on public.settings from anon, authenticated;
 revoke all on function public.fill_orders(boolean) from public, anon, authenticated;
 revoke all on function public.sync_prices() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.handle_user_updated() from public, anon, authenticated;
 revoke all on function public.ensure_profile() from public, anon;
 grant execute on function public.ensure_profile() to authenticated;
 revoke all on function public.place_order(text, text, numeric) from public, anon;
