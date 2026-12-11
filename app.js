@@ -375,16 +375,19 @@
             "<td><b>" + money(Number(x.total)) + '</b></td><td class="' + cls(x.gain) + '">' + smoney(Number(x.gain)) + '</td><td class="' + cls(x.gain) + '">' + arrow(x.gain) + " " + pctStr(Number(x.gain_pct)) + "</td><td class=\"hide-sm\">" + money(Number(x.cash)) + "</td><td class=\"hide-sm\">" + x.positions + "</td><td>" + x.trades + "</td></tr>";
         }).join("");
         var table = lb.length ? '<div class="tw"><table class="lb"><thead><tr><th class="c">Rank</th><th class="l">Player</th><th>Account value</th><th>Gain</th><th>Gain %</th><th class="hide-sm">Cash</th><th class="hide-sm">Positions</th><th>Trades</th></tr></thead><tbody>' + rows + "</tbody></table></div>" :
-          '<div class="empty">No players yet. Be the first: sign in and place a trade.</div>';
+          '<div class="empty-card"><div class="sc-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3.5h8v5.5a4 4 0 0 1-8 0z"/><path d="M16 5h3v1.2a3.8 3.8 0 0 1-3.4 3.8M8 5H5v1.2A3.8 3.8 0 0 0 8.4 10"/><path d="M12 13v4M8.5 20.5h7M9.5 17h5"/></svg></div>' +
+          '<div class="ec-title">No players yet</div><p>Be the first on the board. Sign in, place a trade, and everyone who joins after you has someone to beat.</p>' +
+          (me ? '<a class="obtn buy solid" href="#/">Go to Markets</a>' : '<button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>") + "</div>";
         var side = '<div class="h2">Recent trades</div>';
-        if (!me) side += '<div class="empty">Sign in to see what your friends are buying and selling.</div><button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
+        // One sign-in button per page: the empty card already has one.
+        if (!me) side += '<div class="empty">Sign in to see what your friends are buying and selling.</div>' + (lb.length ? '<button type="button" class="gbtn" data-signin>' + GOOGLE_G + "<span>Sign in with Google</span></button>" : "");
         else if (!feed || !feed.length) side += '<div class="empty">No trades have filled yet.</div>';
         else side += feed.map(function (f) {
           var who = f.profiles ? f.profiles.display_name : "Someone";
           return '<div class="story"><div class="meta">' + symLink(f.symbol) + " &nbsp;&middot;&nbsp; " + dateShort(f.filled_at) + '</div><div class="hl"><span class="ar" style="color:' + (f.side === "buy" ? C.green : C.red) + '">' + (f.side === "buy" ? "▲" : "▼") + "</span>" + esc(who) + (f.side === "buy" ? " bought " : " sold ") + f.filled_shares + " " + esc(f.symbol) + '</div><div class="bd">at ' + n2(f.fill_price) + " a share, " + money(f.filled_shares * f.fill_price) + " total.</div></div>";
         }).join("");
-        return '<div class="pagehead"><h1>Leaderboard</h1><p>' + (start ? "Everyone starts with " + money(start) + " in play money. " : "") + "Ranked by account value: cash plus shares at the latest LSX price.</p></div>" +
-          '<div class="lsx-home"><div class="lsx-main">' + table + (me ? '<div class="note">Click a player to see their holdings.</div>' : "") + '</div><aside class="lsx-side">' + side + "</aside></div>";
+        return '<div class="pagehead stacked"><h1>Leaderboard</h1><p>' + (start ? "Everyone starts with " + money(start) + " in play money. " : "") + "Ranked by account value: cash plus shares at the latest LSX price.</p></div>" +
+          '<div class="lsx-home"><div class="lsx-main"><div class="h2">Standings' + (lb.length ? ' <span class="h2-count">' + lb.length + (lb.length === 1 ? " player" : " players") + "</span>" : "") + "</div>" + table + (me ? '<div class="note">Click a player to see their holdings.</div>' : "") + '</div><aside class="lsx-side">' + side + "</aside></div>";
       });
     });
   }
@@ -560,6 +563,13 @@
 
   document.body.classList.add(ACCT ? "acct-on" : "acct-off");
   var acctEl = document.getElementById("acct");
+  function syncFoot() {
+    var f = document.getElementById("foot-cta");
+    if (!f) return;
+    var onBoard = /^#\/?(leaderboard|player)/.test(location.hash);
+    f.href = onBoard ? "#/" : "#/leaderboard";
+    f.textContent = onBoard ? "Back to Markets" : "See the leaderboard";
+  }
   function renderAcctBtn() {
     if (!ACCT) return;
     var u = ACCT.user();
@@ -572,6 +582,9 @@
   if (ACCT) {
     var foot = document.getElementById("foot-cta");
     if (foot) { foot.href = "#/leaderboard"; foot.textContent = "See the leaderboard"; }
+    // On the leaderboard itself, point the footer link back to Markets instead.
+    window.addEventListener("hashchange", syncFoot);
+    syncFoot();
     var wasIn = !!ACCT.user();
     ACCT.onChange(function () {
       renderAcctBtn();
