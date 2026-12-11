@@ -315,7 +315,7 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
 
 /* Trade ticket */
 .trade { border: 1px solid var(--line); border-radius: 16px; padding: 0; width: min(420px, calc(100vw - 24px)); background: var(--bg); color: var(--text); box-shadow: 0 24px 60px -12px rgba(0,0,0,0.35), 0 2px 8px rgba(0,0,0,0.08); }
-.trade::backdrop { background: rgba(10, 6, 20, 0.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.trade::backdrop { background: rgba(10, 6, 20, 0.45); }
 
 /* Trade ticket motion, iOS-style: quick start, long soft settle; exits are shorter and ease in. */
 .trade { --ease-out: cubic-bezier(0.32, 0.72, 0, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1); }
@@ -323,16 +323,10 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
 .trade[open]::backdrop { animation: veil-in 420ms var(--ease-out) both; }
 .trade.closing { animation: ticket-out 220ms var(--ease-in) both; pointer-events: none; }
 .trade.closing::backdrop { animation: veil-out 220ms var(--ease-in) both; }
-@keyframes ticket-in { from { opacity: 0; transform: translateY(-14px) scale(0.985); } to { opacity: 1; transform: none; } }
-@keyframes ticket-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px) scale(0.99); } }
-@keyframes veil-in {
-  from { background: rgba(10, 6, 20, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
-  to { background: rgba(10, 6, 20, 0.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-}
-@keyframes veil-out {
-  from { background: rgba(10, 6, 20, 0.45); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
-  to { background: rgba(10, 6, 20, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); }
-}
+@keyframes ticket-in { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes ticket-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(-8px); } }
+@keyframes veil-in { from { background: rgba(10, 6, 20, 0); } to { background: rgba(10, 6, 20, 0.45); } }
+@keyframes veil-out { from { background: rgba(10, 6, 20, 0.45); } to { background: rgba(10, 6, 20, 0); } }
 @media (max-width: 560px) {
   /* Phones: a bottom sheet that slides up, no fade, like an iOS sheet. */
   .trade[open] { animation: sheet-in 500ms var(--ease-out) both; }
