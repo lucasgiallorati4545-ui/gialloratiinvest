@@ -470,10 +470,25 @@
   }
 
   // ---------- trade ticket ----------
-  var dlg = document.getElementById("trade"), ticket = null;
+  var dlg = document.getElementById("trade"), ticket = null, closeTimer = null;
+  // Closing plays the .closing animation first, then really closes the dialog.
+  function finishClose() {
+    clearTimeout(closeTimer); closeTimer = null;
+    if (dlg.open) dlg.close();
+    dlg.classList.remove("closing");
+  }
+  function closeTrade() {
+    if (!dlg.open || closeTimer) return;
+    dlg.classList.add("closing");
+    var ms = parseFloat(getComputedStyle(dlg).animationDuration) * 1000 || 0;
+    closeTimer = setTimeout(finishClose, ms + 20);
+  }
+  // Esc: animate out instead of the browser's instant close.
+  dlg.addEventListener("cancel", function (e) { e.preventDefault(); closeTrade(); });
   function openTrade(side, sym) {
     ticket = { side: side, sym: sym, t: findT(key(sym)), shares: "", busy: false, err: "", done: null, info: null };
     drawTicket();
+    if (closeTimer) finishClose();
     if (!dlg.open) dlg.showModal();
     if (ACCT.user() && ticket.t) loadTicketInfo();
   }
@@ -525,10 +540,10 @@
   }
   dlg.addEventListener("input", function (e) { if (e.target.id === "t-shares") { ticket.shares = e.target.value; ticket.err = ""; document.getElementById("t-err").textContent = ""; updateEstimate(); } });
   dlg.addEventListener("click", function (e) {
-    if (e.target === dlg) { dlg.close(); return; }
+    if (e.target === dlg) { closeTrade(); return; }
     var el = e.target.closest("[data-side],[data-max],[data-close]");
     if (!el) return;
-    if (el.hasAttribute("data-close")) { dlg.close(); return; }
+    if (el.hasAttribute("data-close")) { closeTrade(); return; }
     if (el.hasAttribute("data-side")) { ticket.side = el.getAttribute("data-side"); ticket.err = ""; drawTicket(); return; }
     if (el.hasAttribute("data-max")) { ticket.shares = String(maxShares() || ""); drawTicket(); }
   });
@@ -591,7 +606,7 @@
     var wasIn = !!ACCT.user();
     ACCT.onChange(function () {
       renderAcctBtn();
-      if (!!ACCT.user() !== wasIn) { wasIn = !wasIn; if (dlg.open) dlg.close(); route(); }
+      if (!!ACCT.user() !== wasIn) { wasIn = !wasIn; closeTrade(); route(); }
     });
     renderAcctBtn();
     if (ACCT.user()) ACCT.profile().then(renderAcctBtn, function () {});
