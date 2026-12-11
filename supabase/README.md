@@ -31,9 +31,12 @@ Setup takes about 20 minutes and only needs doing once.
 
 ## 3. Connect the site
 
-In Supabase, open **Project Settings > API**. Copy the **Project URL** and the **anon public** key into [`../config.js`](../config.js), then push the change. Both values are meant to be public: the database rules stop anyone from changing balances directly.
+Put two values into [`../config.js`](../config.js), then push the change:
 
-Don't put the `service_role` key anywhere in this repo.
+- **Project URL:** click the green **Connect** button at the top of the Supabase dashboard, or open **Integrations > Data API**. It looks like `https://abcdefghijklmnop.supabase.co`.
+- **Publishable key:** open **Project Settings > API Keys** and copy the key that starts with `sb_publishable_`. An older project's legacy "anon" key works too.
+
+Both values are meant to be public: the database rules stop anyone from changing balances directly. Never put a secret key (`sb_secret_...`) or the legacy `service_role` key anywhere in this repo.
 
 ## Game rules, and where to change them
 

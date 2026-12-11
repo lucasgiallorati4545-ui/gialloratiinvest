@@ -62,9 +62,12 @@
   function api(path, opts) {
     opts = opts || {};
     return token().then(function (tok) {
+      // Publishable keys (sb_publishable_...) go only in apikey; Authorization carries a user's JWT when signed in.
+      var headers = { apikey: KEY, "Content-Type": "application/json", Accept: "application/json" };
+      if (tok) headers.Authorization = "Bearer " + tok;
       return fetch(BASE + path, {
         method: opts.method || "GET",
-        headers: { apikey: KEY, Authorization: "Bearer " + (tok || KEY), "Content-Type": "application/json", Accept: "application/json" },
+        headers: headers,
         body: opts.body ? JSON.stringify(opts.body) : undefined
       });
     }).then(function (r) {
