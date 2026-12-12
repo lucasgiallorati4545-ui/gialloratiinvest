@@ -221,7 +221,7 @@
   }
   function moverList(title, rows) {
     var body = rows.length ? rows.map(function (x) {
-      return '<tr class="click" data-href="' + qhref(x.t.s) + '"><td class="l"><b>' + esc(x.t.s) + '</b> <span class="serif" style="color:' + C.dim + ';font-family:var(--serif)">' + esc(x.t.name) + "</span></td><td>" + n2(x.last) + '</td><td style="color:' + col(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) + "</td></tr>";
+      return '<tr class="click" data-href="' + qhref(x.t.s) + '"><td class="l"><b>' + esc(x.t.s) + '</b> <span class="serif" style="color:' + C.dim + ';font-family:var(--serif)">' + esc(x.t.name) + "</span></td><td>" + n2(x.last) + '</td><td style="color:' + col(x.chgp) + '"><span class="pcf ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) + '</span></td></tr>';
     }).join("") : '<tr><td colspan="3" class="l serif flat" style="font-style:italic">None in the last session.</td></tr>';
     return '<div class="movers-col"><div class="h2">' + title + '</div><table><thead><tr><th class="l" style="border-top:none">Symbol</th><th style="border-top:none">Last</th><th style="border-top:none">Chg %</th></tr></thead><tbody>' + body + "</tbody></table></div>";
   }
@@ -229,7 +229,7 @@
     var rows = stats.map(function (x) {
       return '<tr class="click" data-href="' + qhref(x.t.s) + '"><td class="l" style="font-weight:700">' + esc(x.t.s) + '</td><td class="l serif">' + esc(x.t.name) +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="' + cls(D.lucasYtd.usd) + '" style="font-size:11.5px;font-weight:700;margin-left:8px;white-space:nowrap">' + lucasYtdLabel + "</span>" : "") +
-        '</td><td style="font-weight:700">' + cnt(x.t.s, x.last) + '</td><td class="flat">' + n2(x.prev) + '</td><td class="' + cls(x.chg) + '">' + sgn(x.chg) + '</td><td class="' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) +
+        '</td><td style="font-weight:700">' + cnt(x.t.s, x.last) + '</td><td class="flat">' + n2(x.prev) + '</td><td class="' + cls(x.chg) + '">' + sgn(x.chg) + '</td><td class="' + cls(x.chgp) + '"><span class="pcf ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) + '</span>' +
         '</td><td class="c" style="padding:3px 8px">' + spark(x.t.series.slice(-30), 84, 24, x.t.s + " trend") + '</td><td class="l small">' + basisLabel(x.t, true) + '</td><td class="c" style="padding:3px 6px">' + obtn("buy", x.t.s) + " " + obtn("sell", x.t.s) + "</td></tr>";
     }).join("");
     rows += D.preIpo.map(function (p) {
@@ -247,7 +247,7 @@
       var ser = x.t.series[0].d < "2026-01-01" && x.t.s === "$LUCAS" ? x.t.series.slice(1) : x.t.series;
       var up = x.t.series.length > 1 ? ser[ser.length - 1].c >= ser[0].c : true;
       return '<div class="tile"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
-        '<div class="price-row"><span class="p">' + cnt(x.t.s, x.last) + '</span><span class="c ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ")</span>" +
+        '<div class="price-row"><span class="p">' + cnt(x.t.s, x.last) + '</span><span class="c ' + cls(x.chgp) + '"><span class="pcf ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ')</span></span>' +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="ytd ' + cls(D.lucasYtd.usd) + '">' + lucasYtdLabel + "</span>" : "") + "</div>" +
         '<a class="tile-chart" href="' + qhref(x.t.s) + '" data-t="' + esc(x.t.s) + '" aria-label="Open ' + esc(x.t.s) + ' quote">' + miniChart(ser, up ? C.green : C.red) + '<span class="mini-ln" hidden></span><span class="mini-tip" hidden></span></a>' +
         '<div class="tile-foot"><span>' + shortDate(ser[0].d) + "</span><span>" + basisLabel(x.t) + "</span><span>" + shortDate(ser[ser.length - 1].d) + "</span></div></div>";
@@ -336,7 +336,7 @@
         ["Sessions logged", esc(String(cs.length))], ["Since first day", esc(pctStr(pct(cs[0].c, cLast.c)))], ["Sector", esc(cur.sector)], ["First logged", esc(shortDate(cs[0].d))]];
     } else rows = marketRows(cur);
     var h = '<div class="crumb"><a href="#/">Markets</a> &nbsp;/&nbsp; ' + esc(cur.sector) + " &nbsp;/&nbsp; " + esc(cur.s) + "</div>" +
-      '<div class="qhead"><div><h1>' + esc(cur.name) + ' <span class="t">' + esc(cur.s) + '</span></h1><div class="qprice"><span class="p">' + cnt(cur.s, cLast.c) + '</span><span class="c ' + cls(cChg) + '">' + arrow(cChg) + " " + sgn(cChg) + " (" + pctStr(cPct) + ")</span></div>" +
+      '<div class="qhead"><div><h1>' + esc(cur.name) + ' <span class="t">' + esc(cur.s) + '</span></h1><div class="qprice"><span class="p">' + cnt(cur.s, cLast.c) + '</span><span class="c ' + cls(cChg) + '"><span class="pcf ' + cls(cChg) + '">' + arrow(cChg) + " " + sgn(cChg) + " (" + pctStr(cPct) + ')</span></span></div>' +
       '<div class="qmeta">As of ' + shortDate(cLast.d) + ". " + (cur.unit === "pct" ? "Course grade percent." : cur.unit === "usd" ? "Lucas Portfolio Index." : "Index points.") + "</div>" +
       (cur.s === "$LUCAS" && D.lucasYtd ? '<div class="mono ' + cls(D.lucasYtd.usd) + '" style="font-size:13px;font-weight:700;margin-top:3px">' + ytdUsd(D.lucasYtd.usd) + " YTD</div>" : "") +
       '<div class="qmeta" style="margin-top:2px">' + esc(cur.note) + "</div></div>" +
@@ -886,7 +886,7 @@
   // then doubled so translating by -50% wraps seamlessly.
   function buildTape() {
     var item = function (x, hidden) {
-      return '<a href="' + qhref(x.t.s) + '"' + (hidden ? ' tabindex="-1" aria-hidden="true"' : "") + '><span class="ts">' + esc(x.t.s) + '</span><span class="tp">' + n2(x.last) + '</span><span class="tc ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + Math.abs(x.chgp).toFixed(2) + "%</span></a>";
+      return '<a href="' + qhref(x.t.s) + '"' + (hidden ? ' tabindex="-1" aria-hidden="true"' : "") + '><span class="ts">' + esc(x.t.s) + '</span><span class="tp">' + n2(x.last) + '</span><span class="tc ' + cls(x.chgp) + '"><span class="pcf ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + Math.abs(x.chgp).toFixed(2) + '%</span></span></a>';
     };
     var reps = Math.max(1, Math.ceil(2400 / (stats.length * 150)));
     var half = "";
@@ -921,4 +921,33 @@
   document.addEventListener("click", function (e) { if (!e.target.closest(".search")) results.hidden = true; });
 
   route({ fresh: true });
+
+  // ---------- random percent flashes (TradingView-style pulse) ----------
+  // Each percent chip briefly highlights in ITS OWN direction color at random times. Values never change; no fake ticks.
+  // One timer loop for the whole page. Off for prefers-reduced-motion, paused while the tab is hidden.
+  (function () {
+    if (REDUCED) return;
+    var STEP = 300, paused = false;
+    setInterval(function () {
+      if (document.hidden) { paused = true; return; }
+      if (paused) { // coming back: give every chip a fresh random time so they don't all flash at once
+        paused = false;
+        document.querySelectorAll(".pcf").forEach(function (e2) { e2.__pcfDue = Date.now() + 500 + Math.random() * 4000; });
+        return;
+      }
+      var els = document.querySelectorAll(".pcf"), now = Date.now(), i, el, due;
+      for (i = 0; i < els.length; i++) {
+        el = els[i];
+        due = el.__pcfDue;
+        if (due == null) { el.__pcfDue = now + 800 + Math.random() * 7000; continue; }
+        if (now >= due) {
+          var c = "pcf-f" + (el.classList.contains("up") ? "u" : el.classList.contains("down") ? "d" : "n");
+          el.classList.remove("pcf-fu", "pcf-fd", "pcf-fn");
+          void el.offsetWidth;
+          el.classList.add(c);
+          el.__pcfDue = now + 2000 + Math.random() * 6000;
+        }
+      }
+    }, STEP);
+  })();
 })();

@@ -496,3 +496,19 @@ td .nm, .nm { color: var(--dim); font-size: 12.5px; }
   .pbar { width: 56px; }
 }
 
+
+/* ---- Random percent flashes: highlight only, values never change. Disabled for reduced motion. ---- */
+.pcf { display: inline-block; border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.pcf-fu { animation: pcfU .52s ease-out; }
+.pcf-fd { animation: pcfD .52s ease-out; }
+.pcf-fn { animation: pcfN .52s ease-out; }
+@keyframes pcfU { 0% { background-color: transparent; } 18% { background-color: rgba(0, 138, 0, 0.30); } 100% { background-color: transparent; } }
+@keyframes pcfD { 0% { background-color: transparent; } 18% { background-color: rgba(214, 10, 34, 0.26); } 100% { background-color: transparent; } }
+@keyframes pcfN { 0% { background-color: transparent; } 18% { background-color: rgba(91, 99, 106, 0.26); } 100% { background-color: transparent; } }
+[data-theme="dark"] .pcf-fu { animation-name: pcfUD; }
+[data-theme="dark"] .pcf-fd { animation-name: pcfDD; }
+[data-theme="dark"] .pcf-fn { animation-name: pcfND; }
+@keyframes pcfUD { 0% { background-color: transparent; } 18% { background-color: rgba(60, 207, 106, 0.38); } 100% { background-color: transparent; } }
+@keyframes pcfDD { 0% { background-color: transparent; } 18% { background-color: rgba(255, 107, 125, 0.36); } 100% { background-color: transparent; } }
+@keyframes pcfND { 0% { background-color: transparent; } 18% { background-color: rgba(154, 164, 174, 0.32); } 100% { background-color: transparent; } }
+@media (prefers-reduced-motion: reduce) { .pcf-fu, .pcf-fd, .pcf-fn { animation: none !important; } }
