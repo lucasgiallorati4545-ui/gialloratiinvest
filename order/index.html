@@ -278,8 +278,14 @@
     });
     form.addEventListener('submit', setSubject);
 
-    // Focus the first empty required field.
-    if (window.location.search) {
+    // Focus the first empty required field, on desktop only. On phones and
+    // tablets, focusing a field during page load pops the on-screen keyboard
+    // (or primes it), and the browser then scrolls the page to keep that field
+    // above the keyboard while the page is still loading. That fight between
+    // the browser's scroll and the reader's own scroll is the jumpy, jittery
+    // scroll seen when a Buy/Sell link opens this page on mobile.
+    var finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (window.location.search && finePointer) {
       if (!side()) { buy.focus(); return; }
       var order = [document.getElementById('name'), document.getElementById('email'), ticker, shares];
       for (var j = 0; j < order.length; j++) {
