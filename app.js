@@ -706,6 +706,10 @@
   }
   // Esc: animate out instead of the browser's instant close.
   dlg.addEventListener("cancel", function (e) { e.preventDefault(); closeTrade(); });
+  // Only put the cursor in the Shares box on computers with a mouse. On phones, focusing it
+  // pops the keyboard while the sheet is still sliding up from below the screen, so the
+  // browser scrolls to chase the box and the page jumps.
+  var FINE_POINTER = !!(window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches);
   function openTrade(side, sym) {
     ticket = { side: side, sym: sym, t: findT(key(sym)), shares: "", busy: false, err: "", done: null, info: null };
     drawTicket();
@@ -724,8 +728,19 @@
       var pendQty = function (side) { return pend.filter(function (o) { return o.side === side && o.symbol === tk.sym; }).reduce(function (a, o) { return a + o.shares; }, 0); };
       tk.info = { power: p ? Math.max(0, Number(p.cash) - 1.5 * owed - reserved) : 0, held: held,
         sellable: held > 0 ? Math.max(0, held - pendQty("sell")) : 0, coverable: held < 0 ? Math.max(0, -held - pendQty("cover")) : 0 };
-      drawTicket();
-    }, function (err) { if (tk === ticket) { tk.err = err.message; drawTicket(); } });
+      // Fill in the numbers below the Shares box without redrawing the box itself. Redrawing
+      // the whole ticket here threw away the box someone was typing in, which closed the phone
+      // keyboard and dropped the sheet back down: the second half of the jumpy scroll.
+      if (!paintRest()) drawTicket();
+    }, function (err) { if (tk === ticket) { tk.err = err.message; if (!paintRest()) drawTicket(); } });
+  }
+  function paintRest() {
+    var rest = dlg.querySelector(".t-rest"), max = document.getElementById("t-max");
+    if (!rest || !max || ticket.done) return false;
+    rest.innerHTML = ticketRest();
+    max.disabled = !ticket.info;
+    updateEstimate();
+    return true;
   }
   function ticketPrice() { var s = ticket.t.series; return s[s.length - 1].c; }
   function maxShares() {
@@ -751,10 +766,18 @@
         seg("buy") + seg("sell") + seg("short") + seg("cover") + "</div>" +
         '<div class="t-body">' + ticketBody() + "</div></form>";
     }
+    // Keep the cursor in the Shares box if it was there before the redraw.
+    var had = document.activeElement && document.activeElement.id === "t-shares";
     dlg.innerHTML = '<div class="trade-in">' + head + h + "</div>";
+    if (had) { var inp = document.getElementById("t-shares"); if (inp) inp.focus({ preventScroll: true }); }
     updateEstimate();
   }
   function ticketBody() {
+    return '<label class="t-lbl" for="t-shares">Shares <span class="t-hint">Fractions OK</span></label><div class="t-row"><input id="t-shares" type="number" min="0" step="any" inputmode="decimal" placeholder="0"' + (FINE_POINTER ? " autofocus" : "") + ' value="' + esc(ticket.shares) + '"><button type="button" class="linkbtn sm" id="t-max" data-max' + (ticket.info ? "" : " disabled") + ">Max</button></div>" +
+      '<div class="t-rest">' + ticketRest() + "</div>";
+  }
+  // Everything below the Shares box. It can be redrawn on its own when the account numbers load.
+  function ticketRest() {
     var tk = ticket, info = tk.info, side = tk.side, buy = side === "buy", short = side === "short";
     var est = { buy: "Estimated cost", sell: "Estimated proceeds", short: "Estimated proceeds", cover: "Estimated cost" }[side];
     var avail = { buy: "Buying power", sell: "Shares you can sell", short: "Max shares you can short", cover: "Shares you can cover" }[side];
@@ -763,8 +786,7 @@
     if (info && info.held < 0 && (buy || side === "sell")) hint = "You are short " + tk.sym + ". Use Cover to close it first.";
     else if (info && info.held > 0 && short) hint = "You own " + tk.sym + ". Sell it before shorting.";
     else if (info && info.held >= 0 && side === "cover") hint = "You have no short position in " + tk.sym + ".";
-    return '<label class="t-lbl" for="t-shares">Shares <span class="t-hint">Fractions OK</span></label><div class="t-row"><input id="t-shares" type="number" min="0" step="any" inputmode="decimal" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
-      '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
+    return '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
       '<div class="kv"><span>' + est + '</span><span id="t-est">\u2013</span></div>' +
       (short ? '<div class="kv"><span>Extra collateral (50%)</span><span id="t-margin">\u2013</span></div>' : "") +
       '<div class="kv"><span>' + avail + "</span><span>" + availVal + "</span></div>" +
