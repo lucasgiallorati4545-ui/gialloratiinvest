@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="LSX, the Lucas Stock Exchange. A play-money market for Lucas Giallorati's grades, business, Scouts and hobbies. No real money or real shares.">
   <meta name="theme-color" content="#6001d2">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    /* Set the theme before first paint so dark mode does not flash white. */
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem("lsx.theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
   <title>LSX &middot; Lucas Stock Exchange</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
@@ -24,24 +34,35 @@
       <nav class="nav" aria-label="Main">
         <a href="#/" data-nav="markets">Markets</a>
         <a href="#/capital" data-nav="capital">Lucas Capital</a>
-        <a href="#/shares" data-nav="shares">Request shares</a>
-        <a href="/order/" data-nav="order">Place order</a>
+        <a href="#/portfolio" data-nav="portfolio" data-acct="on">Portfolio</a>
+        <a href="#/leaderboard" data-nav="leaderboard" data-acct="on">Leaderboard</a>
+        <a href="#/shares" data-nav="shares" data-acct="off">Request shares</a>
+        <a href="/order/" data-nav="order" data-acct="off">Place order</a>
       </nav>
       <div class="search">
         <input id="q" type="search" placeholder="Find a ticker" aria-label="Find a ticker" autocomplete="off">
         <div id="results" class="results" hidden></div>
       </div>
+      <div class="tools">
+        <button type="button" id="searchbtn" class="iconbtn searchbtn" aria-label="Search tickers" title="Search"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+        <button type="button" id="theme" class="iconbtn" aria-label="Switch to dark mode" title="Dark mode"></button>
+        <div id="acct" class="acct" data-acct="on"></div>
+      </div>
     </div>
   </header>
   <div class="subbar"><div class="wrap dateline"><span id="dl-left"></span><span id="dl-right"></span></div></div>
-  <div class="wrap"><div id="tape" class="tape" aria-label="Market summary"></div></div>
+  <div class="tapebar"><div id="tape" class="tape" aria-label="Market summary"></div></div>
   <main class="wrap" id="view">
     <noscript><p>This page needs JavaScript to draw the charts. You can still <a href="/order/">place an order</a>.</p></noscript>
   </main>
   <div class="wrap">
-    <div class="sitefoot">Class tickers trade at real grade percent. $LUCAS is the Lucas Portfolio Index. $LGWW, $EGL, $GOLF and $SNOW use example data. Play money only. <a href="/order/">Place an order</a>.</div>
+    <div class="sitefoot">Class tickers trade at real grade percent. $LUCAS is the Lucas Portfolio Index. $LGWW, $EGL, $GOLF and $SNOW use example data. Play money only. <a id="foot-cta" href="/order/">Place an order</a>.</div>
   </div>
+  <dialog id="trade" class="trade" aria-labelledby="trade-title"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/config.js"></script>
   <script src="/data.js"></script>
+  <script src="/account.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
