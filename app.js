@@ -48,8 +48,11 @@
   function pct(a, b) { return a ? ((b - a) / a) * 100 : 0; }
   function key(sym) { return sym.replace("$", ""); }
   function orderUrl(side, sym) { return "/order/?side=" + side + "&ticker=" + encodeURIComponent(key(sym).toUpperCase()); }
+  var SIDE_LABEL = { buy: "Buy", sell: "Sell", short: "Short", cover: "Cover" };
+  var SIDE_PAST = { buy: "bought", sell: "sold", short: "shorted", cover: "covered" };
+  function isUp(side) { return side === "buy" || side === "cover"; }
   function obtn(side, sym, big) {
-    var c = "obtn " + side + (big ? " big" : ""), label = side === "buy" ? "Buy" : "Sell";
+    var c = "obtn " + side + (big ? " big" : ""), label = SIDE_LABEL[side] || "Sell";
     if (ACCT) return '<button type="button" class="' + c + '" data-trade="' + side + '" data-sym="' + esc(sym) + '">' + label + "</button>";
     return '<a class="' + c + '" href="' + orderUrl(side, sym) + '">' + label + "</a>";
   }
@@ -235,7 +238,7 @@
       '<div class="qmeta">As of ' + shortDate(cLast.d) + ". " + (cur.unit === "pct" ? "Course grade percent." : cur.unit === "usd" ? "Lucas Portfolio Index." : "Index points.") + "</div>" +
       (cur.s === "$LUCAS" && D.lucasYtd ? '<div class="mono ' + cls(D.lucasYtd.usd) + '" style="font-size:13px;font-weight:700;margin-top:3px">' + ytdUsd(D.lucasYtd.usd) + " YTD</div>" : "") +
       '<div class="qmeta" style="margin-top:2px">' + esc(cur.note) + "</div></div>" +
-      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + '</div><div class="qrange" style="color:' + col(lucasYtdShown ? D.lucasYtd.usd : rp) + '">' + (lucasYtdShown ? ytdUsd(D.lucasYtd.usd) + " YTD" : state.tf + ": " + arrow(rp) + " " + pctStr(rp)) + "</div></div></div>";
+      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + (ACCT ? obtn("short", cur.s, true) : "") + '</div><div class="qrange" style="color:' + col(lucasYtdShown ? D.lucasYtd.usd : rp) + '">' + (lucasYtdShown ? ytdUsd(D.lucasYtd.usd) + " YTD" : state.tf + ": " + arrow(rp) + " " + pctStr(rp)) + "</div></div></div>";
     var qt = state.qtab;
     h += '<div class="qtabs" role="tablist">' + [["summary", "Summary"], ["chart", "Chart"], ["news", "News"]].map(function (t) { return '<button role="tab" data-qtab="' + t[0] + '"' + (qt === t[0] ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">" + t[1] + "</button>"; }).join("") + "</div>";
     var tfsHtml = '<div class="tfs">' + TFS.map(function (t) { return '<button data-tf="' + t + '"' + (t === state.tf ? ' class="on"' : "") + ">" + t + "</button>"; }).join("") + "</div>";
@@ -298,6 +301,7 @@
 
   // ---------- accounts: portfolio, leaderboard, players ----------
   var GOOGLE_G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.6-4.1-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
+  var SHORT_RULE = "Short sells shares you don't own: you get the cash, but it is locked as collateral (150% of what you owe). If the price falls you profit when you Cover; if it rises you lose. If your cash drops under 125% of what you owe, your shorts are covered automatically.";
   var FILL_RULE = "Orders fill at the next price update for that ticker or the 9:30 AM (Eastern) market open, whichever comes first.";
   var loadSeq = 0;
 
@@ -325,22 +329,31 @@
   function rankChip(i) { return '<span class="rank r' + Math.min(i + 1, 4) + '">' + (i + 1) + "</span>"; }
   function card(label, value, extra, klass) { return '<div class="scard"><div class="slabel">' + label + '</div><div class="sval ' + (klass || "") + '">' + value + "</div>" + (extra ? '<div class="sext">' + extra + "</div>" : "") + "</div>"; }
 
-  function holdingsTable(hs, pm, own) {
+  function holdingsTable(hs, pm, own, shorts) {
     if (!hs.length) return '<div class="empty">' + (own ? "No shares yet. Pick a ticker on <a href=\"#/\">Markets</a> and press Buy." : "No shares right now.") + "</div>";
     var rows = hs.map(function (h) {
-      var px = pm[h.symbol] ? Number(pm[h.symbol].price) : 0, val = px * h.shares, gain = val - Number(h.cost_basis), st = statBy(h.symbol);
+      var sh = Number(h.shares), short = sh < 0;
+      var px = pm[h.symbol] ? Number(pm[h.symbol].price) : 0, val = px * sh, cost = Number(h.cost_basis), gain = val - cost, st = statBy(h.symbol);
       var t = findT(key(h.symbol));
-      return "<tr><td class=\"l\">" + symLink(h.symbol) + ' <span class="nm">' + esc(t ? t.name : (pm[h.symbol] || {}).name || "") + "</span></td><td>" + shs(h.shares) + "</td><td>" + n2(h.cost_basis / h.shares) + "</td><td>" + n2(px) + "</td>" +
-        '<td class="' + (st ? cls(st.chgp) : "flat") + '">' + (st ? pctStr(st.chgp) : "") + "</td><td>" + money(val) + '</td><td class="' + cls(gain) + '">' + smoney(gain) + '</td><td class="' + cls(gain) + '">' + pctStr(pct(Number(h.cost_basis), val)) + "</td>" +
-        (own ? '<td class="c">' + obtn("buy", h.symbol) + " " + obtn("sell", h.symbol) + "</td>" : "") + "</tr>";
+      return "<tr><td class=\"l\">" + symLink(h.symbol) + (short ? ' <span class="pill no">Short</span>' : "") + ' <span class="nm">' + esc(t ? t.name : (pm[h.symbol] || {}).name || "") + "</span></td><td>" + shs(sh) + "</td><td>" + n2(cost / sh) + "</td><td>" + n2(px) + "</td>" +
+        '<td class="' + (st ? cls(st.chgp) : "flat") + '">' + (st ? pctStr(st.chgp) : "") + "</td><td>" + money(val) + '</td><td class="' + cls(gain) + '">' + smoney(gain) + '</td><td class="' + cls(gain) + '">' + pctStr(cost ? gain / Math.abs(cost) * 100 : 0) + "</td>" +
+        (own ? '<td class="c">' + (short ? obtn("cover", h.symbol) + " " + obtn("short", h.symbol) : obtn("buy", h.symbol) + " " + obtn("sell", h.symbol)) + "</td>" : "") + "</tr>";
     }).join("");
-    return '<div class="tw"><table><thead><tr><th class="l">Symbol</th><th>Shares</th><th>Avg cost</th><th>Last</th><th>Day %</th><th>Market value</th><th>Total gain</th><th>Gain %</th>' + (own ? '<th class="c">Trade</th>' : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+    return '<div class="tw"><table><thead><tr><th class="l">Symbol</th><th>Shares</th><th>' + (shorts ? "Avg entry" : "Avg cost") + '</th><th>Last</th><th>Day %</th><th>Market value</th><th>Total gain</th><th>Gain %</th>' + (own ? '<th class="c">Trade</th>' : "") + "</tr></thead><tbody>" + rows + "</tbody></table></div>";
+  }
+  // Longs and shorts in two tables. A short is a negative number of shares: its market value is what the player owes.
+  function positionsHtml(hs, pm, own) {
+    var longs = hs.filter(function (h) { return Number(h.shares) > 0; }), shorts = hs.filter(function (h) { return Number(h.shares) < 0; });
+    var h = "";
+    if (longs.length || !shorts.length) h += '<div class="h2 mt">Holdings</div>' + holdingsTable(longs, pm, own);
+    if (shorts.length) h += '<div class="h2 mt">Short positions</div>' + holdingsTable(shorts, pm, own, true) + '<div class="note">' + esc(SHORT_RULE) + "</div>";
+    return h;
   }
   function orderRow(o, withCancel) {
-    var verb = o.side === "buy" ? "Buy" : "Sell";
+    var verb = SIDE_LABEL[o.side] || "Sell";
     var status = o.status === "filled" ? '<span class="pill ok">Filled</span>' : o.status === "pending" ? '<span class="pill wait">Pending</span>' : '<span class="pill no">' + (o.status === "cancelled" ? "Cancelled" : "Rejected") + "</span>";
     var qty = o.status === "filled" ? o.filled_shares : o.shares, px = o.status === "filled" ? o.fill_price : o.placed_price;
-    return '<tr><td class="l">' + dateShort(o.placed_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + verb + "</b> " + symLink(o.symbol) + "</td><td>" + shs(qty) + "</td><td>" + (o.status === "filled" ? "" : "~") + n2(px) + "</td><td>" + money(qty * px) + '</td><td class="l">' + status + (o.note ? ' <span class="nm">' + esc(o.note) + "</span>" : "") + "</td>" +
+    return '<tr><td class="l">' + dateShort(o.placed_at) + '</td><td class="l"><b class="' + (isUp(o.side) ? "up" : "down") + '">' + verb + "</b> " + symLink(o.symbol) + "</td><td>" + shs(qty) + "</td><td>" + (o.status === "filled" ? "" : "~") + n2(px) + "</td><td>" + money(qty * px) + '</td><td class="l">' + status + (o.note ? ' <span class="nm">' + esc(o.note) + "</span>" : "") + "</td>" +
       (withCancel ? '<td class="c"><button type="button" class="linkbtn sm" data-cancel="' + o.id + '">Cancel</button></td>' : "") + "</tr>";
   }
 
@@ -352,10 +365,12 @@
         renderAcctBtn();
         if (!p) return errorBox("No account was found for this sign-in. Sign out and sign in again.");
         var invested = hs.reduce(function (a, h) { return a + (pm[h.symbol] ? pm[h.symbol].price * h.shares : 0); }, 0);
+        var owed = hs.reduce(function (a, h) { return a + (h.shares < 0 && pm[h.symbol] ? -pm[h.symbol].price * h.shares : 0); }, 0);
         var day = hs.reduce(function (a, h) { var st = statBy(h.symbol); return a + (st ? st.chg * h.shares : 0); }, 0);
         var total = Number(p.cash) + invested, gain = total - Number(p.start_cash);
         var pending = os.filter(function (o) { return o.status === "pending"; });
-        var reserved = pending.filter(function (o) { return o.side === "buy"; }).reduce(function (a, o) { return a + o.shares * o.placed_price; }, 0);
+        var reserved = pending.filter(function (o) { return o.side === "buy" || o.side === "short"; }).reduce(function (a, o) { return a + o.shares * o.placed_price * (o.side === "short" ? 0.5 : 1); }, 0);
+        var power = Math.max(0, Number(p.cash) - 1.5 * owed - reserved);
         var rank = -1; lb.forEach(function (x, i) { if (x.user_id === p.id) rank = i; });
         var h = '<div class="pagehead"><div><h1>My portfolio</h1><div class="who">' + esc(p.display_name) + ' &middot; <button type="button" class="textbtn" data-rename>Change name</button></div>' +
           '<form class="rename" data-rename-form hidden><input name="n" maxlength="24" value="' + esc(p.display_name) + '" aria-label="Display name"><button class="obtn buy" type="submit">Save</button><button class="obtn sell" type="button" data-rename-cancel>Cancel</button></form></div>' +
@@ -363,8 +378,8 @@
           '<div class="scards">' + card("Account value", money(total), rank >= 0 ? 'Rank <a href="#/leaderboard">#' + (rank + 1) + " of " + lb.length + "</a>" : "") +
           card("Total gain", smoney(gain), pctStr(pct(Number(p.start_cash), total)) + " since you joined", cls(gain)) +
           card("Day's gain", smoney(day), "Last session's move on your shares", cls(day)) +
-          card("Buying power", money(Number(p.cash) - reserved), reserved > 0 ? money(reserved) + " held for pending buys" : "Cash ready to trade") + "</div>" +
-          '<div class="h2 mt">Holdings</div>' + holdingsTable(hs, pm, true);
+          card("Buying power", money(power), owed > 0 ? money(1.5 * owed) + " locked behind shorts" : reserved > 0 ? money(reserved) + " held for pending orders" : "Cash ready to trade") + "</div>" +
+          positionsHtml(hs, pm, true);
         if (pending.length) h += '<div class="h2 mt">Open orders</div><div class="tw"><table><thead><tr><th class="l">Placed</th><th class="l">Order</th><th>Shares</th><th>Price</th><th>Est. total</th><th class="l">Status</th><th class="c"></th></tr></thead><tbody>' + pending.map(function (o) { return orderRow(o, true); }).join("") + '</tbody></table></div><div class="note">' + esc(FILL_RULE) + "</div>";
         var done = os.filter(function (o) { return o.status !== "pending"; }).slice(0, 30);
         if (done.length) h += '<div class="h2 mt">Order history</div><div class="tw"><table><thead><tr><th class="l">Placed</th><th class="l">Order</th><th>Shares</th><th>Price</th><th>Total</th><th class="l">Status</th></tr></thead><tbody>' + done.map(function (o) { return orderRow(o, false); }).join("") + "</tbody></table></div>";
@@ -394,9 +409,9 @@
         else if (!feed || !feed.length) side += '<div class="empty">No trades have filled yet.</div>';
         else side += feed.map(function (f) {
           var who = f.profiles ? f.profiles.display_name : "Someone";
-          return '<div class="story"><div class="meta">' + symLink(f.symbol) + " &nbsp;&middot;&nbsp; " + dateShort(f.filled_at) + '</div><div class="hl"><span class="ar" style="color:' + (f.side === "buy" ? C.green : C.red) + '">' + (f.side === "buy" ? "▲" : "▼") + "</span>" + esc(who) + (f.side === "buy" ? " bought " : " sold ") + shs(f.filled_shares) + " " + esc(f.symbol) + '</div><div class="bd">at ' + n2(f.fill_price) + " a share, " + money(f.filled_shares * f.fill_price) + " total.</div></div>";
+          return '<div class="story"><div class="meta">' + symLink(f.symbol) + " &nbsp;&middot;&nbsp; " + dateShort(f.filled_at) + '</div><div class="hl"><span class="ar" style="color:' + (isUp(f.side) ? C.green : C.red) + '">' + (isUp(f.side) ? "▲" : "▼") + "</span>" + esc(who) + " " + (SIDE_PAST[f.side] || "traded") + " " + shs(f.filled_shares) + " " + esc(f.symbol) + '</div><div class="bd">at ' + n2(f.fill_price) + " a share, " + money(f.filled_shares * f.fill_price) + " total.</div></div>";
         }).join("");
-        return '<div class="pagehead stacked"><h1>Leaderboard</h1><p>' + (start ? "Everyone starts with " + money(start) + " in play money. " : "") + "Ranked by account value: cash plus shares at the latest LSX price.</p></div>" +
+        return '<div class="pagehead stacked"><h1>Leaderboard</h1><p>' + (start ? "Everyone starts with " + money(start) + " in play money. " : "") + "Ranked by account value: cash plus shares at the latest LSX price, minus what is owed on shorts.</p></div>" +
           '<div class="lsx-home"><div class="lsx-main"><div class="h2">Standings' + (lb.length ? ' <span class="h2-count">' + lb.length + (lb.length === 1 ? " player" : " players") + "</span>" : "") + "</div>" + table + (me ? '<div class="note">Click a player to see their holdings.</div>' : "") + '</div><aside class="lsx-side">' + side + "</aside></div>";
       });
     });
@@ -412,9 +427,9 @@
         var h = '<div class="crumb"><a href="#/leaderboard">Leaderboard</a> &nbsp;/&nbsp; ' + esc(p.display_name) + "</div>" +
           '<div class="pagehead"><h1 class="ph-name">' + avatar(p.display_name, p.avatar_url, "lg") + esc(p.display_name) + "</h1><p>Playing since " + esc(shortDate(String(p.created_at).slice(0, 10))) + ".</p></div>" +
           '<div class="scards">' + card("Account value", money(total)) + card("Total gain", smoney(gain), pctStr(pct(Number(p.start_cash), total)), cls(gain)) + card("Cash", money(Number(p.cash))) + card("Positions", String(hs.length)) + "</div>" +
-          '<div class="h2 mt">Holdings</div>' + holdingsTable(hs, pm, false);
+          positionsHtml(hs, pm, false);
         if (tr.length) h += '<div class="h2 mt">Recent trades</div><div class="tw"><table><thead><tr><th class="l">Filled</th><th class="l">Trade</th><th>Shares</th><th>Price</th><th>Total</th></tr></thead><tbody>' +
-          tr.map(function (o) { return '<tr><td class="l">' + dateShort(o.filled_at) + '</td><td class="l"><b class="' + (o.side === "buy" ? "up" : "down") + '">' + (o.side === "buy" ? "Bought" : "Sold") + "</b> " + symLink(o.symbol) + "</td><td>" + shs(o.filled_shares) + "</td><td>" + n2(o.fill_price) + "</td><td>" + money(o.filled_shares * o.fill_price) + "</td></tr>"; }).join("") + "</tbody></table></div>";
+          tr.map(function (o) { return '<tr><td class="l">' + dateShort(o.filled_at) + '</td><td class="l"><b class="' + (isUp(o.side) ? "up" : "down") + '">' + (({ buy: "Bought", sell: "Sold", short: "Shorted", cover: "Covered" })[o.side] || "Sold") + "</b> " + symLink(o.symbol) + "</td><td>" + shs(o.filled_shares) + "</td><td>" + n2(o.fill_price) + "</td><td>" + money(o.filled_shares * o.fill_price) + "</td></tr>"; }).join("") + "</tbody></table></div>";
         return h;
       });
     });
@@ -501,20 +516,25 @@
   }
   function loadTicketInfo() {
     var tk = ticket;
-    Promise.all([ACCT.profile(true), ACCT.holdings(), ACCT.myOrders()]).then(function (r) {
+    Promise.all([ACCT.profile(true), ACCT.holdings(), ACCT.myOrders(), ACCT.prices()]).then(function (r) {
       if (tk !== ticket) return;
-      var p = r[0], hs = r[1] || [], pend = (r[2] || []).filter(function (o) { return o.status === "pending"; });
-      var reserved = pend.filter(function (o) { return o.side === "buy"; }).reduce(function (a, o) { return a + o.shares * o.placed_price; }, 0);
-      var held = 0; hs.forEach(function (h) { if (h.symbol === tk.sym) held = h.shares; });
-      var selling = pend.filter(function (o) { return o.side === "sell" && o.symbol === tk.sym; }).reduce(function (a, o) { return a + o.shares; }, 0);
-      tk.info = { power: p ? Number(p.cash) - reserved : 0, held: held, sellable: Math.max(0, held - selling) };
+      var p = r[0], hs = r[1] || [], pend = (r[2] || []).filter(function (o) { return o.status === "pending"; }), pm = priceMap(r[3]);
+      var reserved = pend.filter(function (o) { return o.side === "buy" || o.side === "short"; }).reduce(function (a, o) { return a + o.shares * o.placed_price * (o.side === "short" ? 0.5 : 1); }, 0);
+      var owed = hs.reduce(function (a, h) { return a + (h.shares < 0 && pm[h.symbol] ? -pm[h.symbol].price * h.shares : 0); }, 0);
+      var held = 0; hs.forEach(function (h) { if (h.symbol === tk.sym) held = Number(h.shares); });
+      var pendQty = function (side) { return pend.filter(function (o) { return o.side === side && o.symbol === tk.sym; }).reduce(function (a, o) { return a + o.shares; }, 0); };
+      tk.info = { power: p ? Math.max(0, Number(p.cash) - 1.5 * owed - reserved) : 0, held: held,
+        sellable: held > 0 ? Math.max(0, held - pendQty("sell")) : 0, coverable: held < 0 ? Math.max(0, -held - pendQty("cover")) : 0 };
       drawTicket();
     }, function (err) { if (tk === ticket) { tk.err = err.message; drawTicket(); } });
   }
   function ticketPrice() { var s = ticket.t.series; return s[s.length - 1].c; }
   function maxShares() {
     if (!ticket.info) return 0;
-    return ticket.side === "buy" ? Math.max(0, Math.floor((ticket.info.power / ticketPrice()) * 1e4) / 1e4) : ticket.info.sellable;
+    var i = ticket.info, side = ticket.side, px = ticketPrice();
+    if (side === "buy") return i.held < 0 ? 0 : Math.max(0, Math.floor((i.power / px) * 1e4) / 1e4);
+    if (side === "short") return i.held > 0 ? 0 : Math.max(0, Math.floor((i.power * 2 / px) * 1e4) / 1e4);
+    return side === "sell" ? i.sellable : i.coverable;
   }
   function drawTicket() {
     var tk = ticket, t = tk.t, h;
@@ -524,27 +544,35 @@
     if (!t) h = '<p class="t-note">' + esc(tk.sym) + " is not trading yet. It opens once it has a price.</p>";
     else if (!ACCT.user()) h = '<p class="t-note">Sign in to trade with play money. ' + esc(FILL_RULE) + '</p><button type="button" class="gbtn full" data-signin autofocus>' + GOOGLE_G + "<span>Sign in with Google</span></button>";
     else if (tk.done) {
-      h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (tk.done.side === "buy" ? "Buy " : "Sell ") + shs(tk.done.shares) + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
+      h = '<div class="t-done"><div class="t-big">Order placed</div><p>' + (SIDE_LABEL[tk.done.side] || "Sell") + " " + shs(tk.done.shares) + " " + esc(tk.sym) + " at market.</p><p class=\"t-note\">" + esc(FILL_RULE) + ' The fill price can differ from ' + n2(tk.done.placed_price) + '.</p><div class="t-actions"><a class="obtn sell big" href="#/portfolio" data-close>View portfolio</a><button type="button" class="obtn buy big" data-close>Done</button></div></div>';
     } else {
-      var buy = tk.side === "buy";
-      // The Buy/Sell switch stays in place when the side changes, so its pill can slide; only .t-body is redrawn.
+      var seg = function (side) { var on = tk.side === side; return '<button type="button" data-side="' + side + '" class="' + (on ? "on" : "") + '" aria-pressed="' + on + '">' + SIDE_LABEL[side] + "</button>"; };
+      // The Buy/Sell/Short/Cover switch stays in place when the side changes, so its pill can slide; only .t-body is redrawn.
       h = '<form class="t-form" novalidate><div class="seg2" role="group" aria-label="Order side" data-side="' + tk.side + '">' +
-        '<button type="button" data-side="buy" class="' + (buy ? "on" : "") + '" aria-pressed="' + buy + '">Buy</button>' +
-        '<button type="button" data-side="sell" class="' + (!buy ? "on" : "") + '" aria-pressed="' + !buy + '">Sell</button></div>' +
+        seg("buy") + seg("sell") + seg("short") + seg("cover") + "</div>" +
         '<div class="t-body">' + ticketBody() + "</div></form>";
     }
     dlg.innerHTML = '<div class="trade-in">' + head + h + "</div>";
     updateEstimate();
   }
   function ticketBody() {
-    var tk = ticket, info = tk.info, buy = tk.side === "buy";
+    var tk = ticket, info = tk.info, side = tk.side, buy = side === "buy", short = side === "short";
+    var est = { buy: "Estimated cost", sell: "Estimated proceeds", short: "Estimated proceeds", cover: "Estimated cost" }[side];
+    var avail = { buy: "Buying power", sell: "Shares you can sell", short: "Max shares you can short", cover: "Shares you can cover" }[side];
+    var availVal = !info ? "\u2026" : buy ? money(info.power) : short ? shs(maxShares()) : side === "sell" ? shs(info.sellable) : shs(info.coverable);
+    var hint = "";
+    if (info && info.held < 0 && (buy || side === "sell")) hint = "You are short " + tk.sym + ". Use Cover to close it first.";
+    else if (info && info.held > 0 && short) hint = "You own " + tk.sym + ". Sell it before shorting.";
+    else if (info && info.held >= 0 && side === "cover") hint = "You have no short position in " + tk.sym + ".";
     return '<label class="t-lbl" for="t-shares">Shares <span class="t-hint">Fractions OK</span></label><div class="t-row"><input id="t-shares" type="number" min="0" step="any" inputmode="decimal" placeholder="0" autofocus value="' + esc(tk.shares) + '"><button type="button" class="linkbtn sm" data-max' + (info ? "" : " disabled") + ">Max</button></div>" +
       '<div class="kv"><span>Market price</span><span>' + n2(ticketPrice()) + "</span></div>" +
-      '<div class="kv"><span>' + (buy ? "Estimated cost" : "Estimated proceeds") + '</span><span id="t-est">\u2013</span></div>' +
-      '<div class="kv"><span>' + (buy ? "Buying power" : "Shares you can sell") + "</span><span>" + (info ? (buy ? money(info.power) : shs(info.sellable)) : "\u2026") + "</span></div>" +
-      '<p class="t-note">' + esc(FILL_RULE) + "</p>" +
+      '<div class="kv"><span>' + est + '</span><span id="t-est">\u2013</span></div>' +
+      (short ? '<div class="kv"><span>Extra collateral (50%)</span><span id="t-margin">\u2013</span></div>' : "") +
+      '<div class="kv"><span>' + avail + "</span><span>" + availVal + "</span></div>" +
+      (hint ? '<p class="t-note t-hint2">' + esc(hint) + "</p>" : "") +
+      '<p class="t-note">' + esc(short || side === "cover" ? SHORT_RULE : FILL_RULE) + "</p>" +
       '<p class="t-err" id="t-err" role="alert">' + esc(tk.err) + "</p>" +
-      '<button type="submit" class="obtn ' + (buy ? "buy" : "sell") + ' solid full" id="t-go"' + (tk.busy ? " disabled" : "") + ">" + (tk.busy ? "Placing\u2026" : "Place " + tk.side + " order") + "</button>";
+      '<button type="submit" class="obtn ' + (isUp(side) ? "buy" : "sell") + ' solid full" id="t-go"' + (tk.busy ? " disabled" : "") + ">" + (tk.busy ? "Placing\u2026" : "Place " + side + " order") + "</button>";
   }
   function setSide(side) {
     var seg = dlg.querySelector(".seg2"), body = dlg.querySelector(".t-body");
@@ -563,6 +591,8 @@
     if (!est || !inp) return;
     var n = Number(inp.value);
     est.textContent = inp.value && n > 0 ? money(n * ticketPrice()) : "–";
+    var mg = document.getElementById("t-margin");
+    if (mg) mg.textContent = inp.value && n > 0 ? money(0.5 * n * ticketPrice()) : "–";
   }
   dlg.addEventListener("input", function (e) { if (e.target.id === "t-shares") { ticket.shares = e.target.value; ticket.err = ""; document.getElementById("t-err").textContent = ""; updateEstimate(); } });
   dlg.addEventListener("click", function (e) {
@@ -577,7 +607,7 @@
     e.preventDefault();
     var tk = ticket, n = Number(tk.shares);
     if (!tk.shares || !(n > 0) || Math.round(n * 1e4) / 1e4 !== n) { tk.err = "Enter more than 0 shares, with up to 4 decimal places."; drawTicket(); return; }
-    if (tk.info && n > maxShares()) { tk.err = tk.side === "buy" ? "That costs more than your buying power of " + money(tk.info.power) + "." : "You can sell at most " + shs(tk.info.sellable) + " shares."; drawTicket(); return; }
+    if (tk.info && n > maxShares()) { tk.err = tk.side === "buy" ? "That costs more than your buying power of " + money(tk.info.power) + "." : tk.side === "short" ? "That needs more collateral than you have. You can short at most " + shs(maxShares()) + " shares." : tk.side === "cover" ? "You can cover at most " + shs(tk.info.coverable) + " shares." : "You can sell at most " + shs(tk.info.sellable) + " shares."; drawTicket(); return; }
     tk.busy = true; tk.err = ""; drawTicket();
     ACCT.placeOrder(tk.t.s, tk.side, n).then(function (o) {
       if (tk !== ticket) return;

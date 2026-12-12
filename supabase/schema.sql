@@ -10,6 +10,7 @@
 --       - the next price change for that ticker, or
 --       - the next market open (9:30 AM Eastern, Mon-Fri).
 --     That stops anyone who hears about a grade early from trading on it at the old price.
+--   * Players can Buy, Sell, Short and Cover. See the short selling rules above place_order.
 --   * The browser can only call place_order, cancel_order, set_display_name and leaderboard.
 --     Cash and holdings change only inside these functions, so editing the page's JavaScript
 --     cannot add money.
@@ -50,8 +51,8 @@ create table if not exists public.profiles (
 create table if not exists public.holdings (
   user_id uuid not null references public.profiles on delete cascade,
   symbol text not null references public.prices,
-  shares numeric(14,4) not null check (shares > 0),
-  cost_basis numeric(14,2) not null,      -- total paid for the shares still held
+  shares numeric(14,4) not null check (shares <> 0),  -- negative = short position
+  cost_basis numeric(14,2) not null,      -- total paid for the shares still held (negative for a short)
   primary key (user_id, symbol)
 );
 
@@ -59,7 +60,7 @@ create table if not exists public.orders (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles on delete cascade,
   symbol text not null references public.prices,
-  side text not null check (side in ('buy', 'sell')),
+  side text not null check (side in ('buy', 'sell', 'short', 'cover')),
   shares numeric(14,4) not null check (shares > 0 and shares <= 100000),
   status text not null default 'pending' check (status in ('pending', 'filled', 'cancelled', 'rejected')),
   placed_at timestamptz not null default now(),
@@ -79,6 +80,22 @@ alter table public.orders drop constraint if exists orders_shares_check;
 alter table public.orders add constraint orders_shares_check check (shares > 0 and shares <= 100000);
 -- Google profile photo, shown on the leaderboard.
 alter table public.profiles add column if not exists avatar_url text;
+
+-- ---------------------------------------------------------------- short selling
+-- Holdings can now be negative: shares < 0 is a short position. cost_basis is then negative too
+-- (minus the cash received when the short was opened), so shares * price - cost_basis is the profit.
+alter table public.holdings drop constraint if exists holdings_shares_check;
+alter table public.holdings add constraint holdings_shares_check check (shares <> 0);
+alter table public.orders drop constraint if exists orders_side_check;
+alter table public.orders add constraint orders_side_check check (side in ('buy', 'sell', 'short', 'cover'));
+
+-- What the player owes on all open shorts at current prices.
+create or replace function public.short_value(p_uid uuid) returns numeric
+language sql stable set search_path = public as $$
+  select coalesce(sum(-h.shares * pr.price), 0)
+    from holdings h join prices pr using (symbol)
+   where h.user_id = p_uid and h.shares < 0;
+$$;
 
 create index if not exists orders_pending on public.orders (symbol) where status = 'pending';
 create index if not exists orders_user on public.orders (user_id, placed_at desc);
@@ -183,6 +200,12 @@ update public.profiles p set avatar_url = public.avatar_from_meta(u.raw_user_met
 -- ---------------------------------------------------------------- player actions
 
 drop function if exists public.place_order(text, text, int);
+-- Short selling rules (all enforced here and again at fill time):
+--   * Short: sell shares you do not own. The cash is credited, but locked as collateral:
+--     cash must stay at or above 150% of the value of all your shorts (priced at the latest price).
+--   * Buy: cash that backs your shorts cannot be spent.
+--   * Cover: buy the shares back to close a short. Profit if the price fell, loss if it rose.
+--   * Margin call: if cash drops under 125% of your shorts' value, they are covered for you.
 create or replace function public.place_order(p_symbol text, p_side text, p_shares numeric) returns public.orders
 language plpgsql security definer set search_path = public as $$
 declare
@@ -190,12 +213,13 @@ declare
   px prices;
   cash_now numeric;
   reserved numeric;
+  free_cash numeric;
   held numeric;
-  pending_sells numeric;
+  pending numeric;
   o orders;
 begin
   if uid is null then raise exception 'Sign in to trade.'; end if;
-  if p_side not in ('buy', 'sell') then raise exception 'Choose Buy or Sell.'; end if;
+  if p_side not in ('buy', 'sell', 'short', 'cover') then raise exception 'Choose Buy, Sell, Short or Cover.'; end if;
   if p_shares is null or p_shares <= 0 or p_shares > 100000 or p_shares <> round(p_shares, 4) then
     raise exception 'Enter more than 0 shares, with up to 4 decimal places.';
   end if;
@@ -210,20 +234,40 @@ begin
     raise exception 'You already have 25 open orders. Cancel some first.';
   end if;
 
+  select shares into held from holdings where user_id = uid and symbol = p_symbol;
+  held := coalesce(held, 0);
+
+  -- Cash that is not locked behind shorts, minus open buy and short orders.
+  select coalesce(sum(case side when 'buy' then shares * placed_price else shares * placed_price * 0.5 end), 0) into reserved
+    from orders where user_id = uid and status = 'pending' and side in ('buy', 'short');
+  free_cash := cash_now - 1.5 * short_value(uid) - reserved;
+
   if p_side = 'buy' then
-    select coalesce(sum(shares * placed_price), 0) into reserved
-      from orders where user_id = uid and status = 'pending' and side = 'buy';
-    if p_shares * px.price > cash_now - reserved then
+    if held < 0 then raise exception 'You are short %. Use Cover to close it.', p_symbol; end if;
+    if p_shares * px.price > free_cash then
       raise exception 'Not enough buying power. You have $% available.',
-        to_char(greatest(cash_now - reserved, 0), 'FM999,999,990.00');
+        to_char(greatest(free_cash, 0), 'FM999,999,990.00');
+    end if;
+  elsif p_side = 'sell' then
+    if held < 0 then raise exception 'You are short %. Use Cover to close it.', p_symbol; end if;
+    select coalesce(sum(shares), 0) into pending
+      from orders where user_id = uid and status = 'pending' and side = 'sell' and symbol = p_symbol;
+    if p_shares > held - pending then
+      raise exception 'You can sell at most % shares of %.', trim_scale(greatest(held - pending, 0)), p_symbol;
+    end if;
+  elsif p_side = 'short' then
+    if held > 0 then raise exception 'You own %. Sell it before shorting.', p_symbol; end if;
+    -- The 50% on top of the cash you receive has to come from your free cash.
+    if p_shares * px.price * 0.5 > free_cash then
+      raise exception 'Not enough margin. You can short at most % shares of % right now.',
+        trim_scale(trunc(greatest(free_cash, 0) * 2 / px.price, 4)), p_symbol;
     end if;
   else
-    select shares into held from holdings where user_id = uid and symbol = p_symbol;
-    held := coalesce(held, 0);
-    select coalesce(sum(shares), 0) into pending_sells
-      from orders where user_id = uid and status = 'pending' and side = 'sell' and symbol = p_symbol;
-    if p_shares > held - pending_sells then
-      raise exception 'You can sell at most % shares of %.', trim_scale(greatest(held - pending_sells, 0)), p_symbol;
+    if held >= 0 then raise exception 'You have no short position in %.', p_symbol; end if;
+    select coalesce(sum(shares), 0) into pending
+      from orders where user_id = uid and status = 'pending' and side = 'cover' and symbol = p_symbol;
+    if p_shares > -held - pending then
+      raise exception 'You can cover at most % shares of %.', trim_scale(greatest(-held - pending, 0)), p_symbol;
     end if;
   end if;
 
@@ -250,11 +294,12 @@ begin
   update profiles set display_name = n where id = auth.uid();
 end $$;
 
--- Public leaderboard: names, photos and totals only.
+-- Public leaderboard: names, photos and totals only. Shorts count against the total.
+-- invested is the net value of all positions (longs minus shorts); shorts is what is owed on shorts.
 drop function if exists public.leaderboard();
 create or replace function public.leaderboard()
 returns table (user_id uuid, display_name text, avatar_url text, cash numeric, invested numeric, total numeric,
-               gain numeric, gain_pct numeric, positions int, trades int, joined timestamptz)
+               gain numeric, gain_pct numeric, positions int, trades int, joined timestamptz, shorts numeric)
 language sql stable security definer set search_path = public as $$
   select p.id, p.display_name, p.avatar_url, p.cash,
          coalesce(h.v, 0),
@@ -263,9 +308,11 @@ language sql stable security definer set search_path = public as $$
          round((p.cash + coalesce(h.v, 0) - p.start_cash) / p.start_cash * 100, 2),
          coalesce(h.n, 0)::int,
          (select count(*) from orders o where o.user_id = p.id and o.status = 'filled')::int,
-         p.created_at
+         p.created_at,
+         coalesce(h.s, 0)
     from profiles p
-    left join (select hh.user_id, round(sum(hh.shares * pr.price), 2) v, count(*) n
+    left join (select hh.user_id, round(sum(hh.shares * pr.price), 2) v, count(*) n,
+                      round(sum(case when hh.shares < 0 then -hh.shares * pr.price else 0 end), 2) s
                  from holdings hh join prices pr using (symbol) group by hh.user_id) h
       on h.user_id = p.id
    order by 6 desc, p.created_at;
@@ -280,6 +327,8 @@ declare
   cash_now numeric;
   qty numeric;
   held numeric;
+  avail numeric;
+  amt numeric;
   done int := 0;
 begin
   for o in
@@ -289,9 +338,18 @@ begin
      order by ord.placed_at
        for update of ord skip locked
   loop
+    select cash into cash_now from profiles where id = o.user_id for update;
+    select shares into held from holdings where user_id = o.user_id and symbol = o.symbol for update;
+    held := coalesce(held, 0);
+    -- cash that is not locked behind shorts (150% of what is owed)
+    avail := greatest(cash_now - 1.5 * short_value(o.user_id), 0);
+
     if o.side = 'buy' then
-      select cash into cash_now from profiles where id = o.user_id for update;
-      qty := least(o.shares, trunc(cash_now / o.price, 4));
+      if held < 0 then
+        update orders set status = 'rejected', filled_at = now(), note = 'You are short this ticker. Use Cover.' where id = o.id;
+        continue;
+      end if;
+      qty := least(o.shares, trunc(avail / o.price, 4));
       if qty <= 0 then
         update orders set status = 'rejected', filled_at = now(),
                note = 'Not enough cash at the fill price.' where id = o.id;
@@ -303,9 +361,8 @@ begin
       on conflict (user_id, symbol) do update
         set shares = holdings.shares + excluded.shares,
             cost_basis = holdings.cost_basis + excluded.cost_basis;
-    else
-      select shares into held from holdings where user_id = o.user_id and symbol = o.symbol for update;
-      qty := least(o.shares, coalesce(held, 0));
+    elsif o.side = 'sell' then
+      qty := least(o.shares, greatest(held, 0));
       if qty <= 0 then
         update orders set status = 'rejected', filled_at = now(),
                note = 'No shares left to sell.' where id = o.id;
@@ -319,6 +376,42 @@ begin
          where user_id = o.user_id and symbol = o.symbol;
       end if;
       update profiles set cash = cash + qty * o.price where id = o.user_id;
+    elsif o.side = 'short' then
+      if held > 0 then
+        update orders set status = 'rejected', filled_at = now(), note = 'You own this ticker. Sell it before shorting.' where id = o.id;
+        continue;
+      end if;
+      -- Collateral: after the trade, cash must be at least 150% of everything owed on shorts.
+      qty := least(o.shares, trunc(avail * 2 / o.price, 4));
+      if qty <= 0 then
+        update orders set status = 'rejected', filled_at = now(),
+               note = 'Not enough margin at the fill price.' where id = o.id;
+        continue;
+      end if;
+      amt := round(qty * o.price, 2);
+      update profiles set cash = cash + amt where id = o.user_id;
+      insert into holdings (user_id, symbol, shares, cost_basis)
+      values (o.user_id, o.symbol, -qty, -amt)
+      on conflict (user_id, symbol) do update
+        set shares = holdings.shares + excluded.shares,
+            cost_basis = holdings.cost_basis + excluded.cost_basis;
+    else -- cover
+      qty := least(o.shares, greatest(-held, 0));
+      if qty <= 0 then
+        update orders set status = 'rejected', filled_at = now(),
+               note = 'No short position to cover.' where id = o.id;
+        continue;
+      end if;
+      amt := round(qty * o.price, 2);
+      if qty = -held then
+        delete from holdings where user_id = o.user_id and symbol = o.symbol;
+      else
+        update holdings set cost_basis = cost_basis - round(cost_basis * qty / -shares, 2),
+                            shares = shares + qty
+         where user_id = o.user_id and symbol = o.symbol;
+      end if;
+      -- play money: losses can empty the account but never take cash below zero
+      update profiles set cash = greatest(cash - amt, 0) where id = o.user_id;
     end if;
 
     update orders set status = 'filled', filled_shares = qty, fill_price = o.price, filled_at = now(),
@@ -326,7 +419,43 @@ begin
      where id = o.id;
     done := done + 1;
   end loop;
+  done := done + margin_call();
   return done;
+end $$;
+
+-- If a player's cash falls under 125% of what they owe on shorts, their shorts are covered at the
+-- current price, biggest first, until the account is safe again.
+create or replace function public.margin_call() returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  u record;
+  h record;
+  cash_now numeric;
+  sv numeric;
+  amt numeric;
+  n int := 0;
+begin
+  for u in select distinct user_id from holdings where shares < 0 loop
+    select cash into cash_now from profiles where id = u.user_id for update;
+    loop
+      sv := short_value(u.user_id);
+      exit when sv = 0 or cash_now >= 1.25 * sv;
+      select hh.symbol, hh.shares, pr.price, pr.version into h
+        from holdings hh join prices pr using (symbol)
+       where hh.user_id = u.user_id and hh.shares < 0
+       order by -hh.shares * pr.price desc limit 1;
+      amt := round(-h.shares * h.price, 2);
+      cash_now := greatest(cash_now - amt, 0);
+      update profiles set cash = cash_now where id = u.user_id;
+      delete from holdings where user_id = u.user_id and symbol = h.symbol;
+      insert into orders (user_id, symbol, side, shares, status, placed_price, placed_version,
+                          filled_shares, fill_price, filled_at, note)
+      values (u.user_id, h.symbol, 'cover', -h.shares, 'filled', h.price, h.version,
+              -h.shares, h.price, now(), 'Margin call: covered automatically.');
+      n := n + 1;
+    end loop;
+  end loop;
+  return n;
 end $$;
 
 -- Reads the public data.js and updates prices, then fills orders whose ticker moved.
@@ -386,6 +515,8 @@ revoke insert, update, delete, truncate on public.prices, public.profiles, publi
 revoke select on public.settings from anon, authenticated;
 
 revoke all on function public.fill_orders(boolean) from public, anon, authenticated;
+revoke all on function public.short_value(uuid) from public, anon, authenticated;
+revoke all on function public.margin_call() from public, anon, authenticated;
 revoke all on function public.sync_prices() from public, anon, authenticated;
 revoke all on function public.handle_new_user() from public, anon, authenticated;
 revoke all on function public.handle_user_updated() from public, anon, authenticated;
