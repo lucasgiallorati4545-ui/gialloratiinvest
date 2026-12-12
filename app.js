@@ -4,7 +4,6 @@
   var D = window.LSX_DATA;
   var view = document.getElementById("view");
   var DAY = 86400000;
-  var TFS = ["1D", "5D", "1M", "6M", "YTD", "1Y"];
   var SECTOR_COLORS = {};
   // Chart colors follow the CSS theme variables, so charts redraw correctly in dark mode.
   var C = {};
@@ -19,7 +18,7 @@
   }
   syncColors();
   var ACCT = window.LSX_ACCT && window.LSX_ACCT.enabled() ? window.LSX_ACCT : null;
-  var state = { tf: "1Y", news: 12, qtab: "summary" };
+  var state = { tf: "YTD", news: 12, qtab: "summary", nf: "", nk: "", hl: "$LUCAS" };
   var chartCtx = null;
 
   // ---------- helpers ----------
@@ -62,34 +61,37 @@
   function smoney(v) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + "$" + n2(Math.abs(v)); }
   function qhref(sym) { return "#/quote/" + key(sym); }
 
-  function sliceTF(s, tf) {
-    if (!s.length) return s;
-    if (tf === "1D") return s.slice(-2);
-    if (tf === "5D") return s.slice(-6);
-    var lastD = s[s.length - 1].d;
-    var cut = tf === "YTD" ? ts(lastD.slice(0, 4) + "-01-01") : ts(lastD) - (tf === "1M" ? 31 : tf === "6M" ? 183 : 366) * DAY;
-    var idx = -1;
-    for (var i = 0; i < s.length; i++) { if (ts(s[i].d) >= cut) { idx = i; break; } }
-    return s.slice(idx <= 0 ? 0 : idx - 1);
-  }
-
   // ---------- derived data ----------
-  var stats = D.tickers.map(function (t) {
+  var stats = [];
+  function computeStats() {
+  stats = D.tickers.map(function (t) {
     var s = t.series, last = s[s.length - 1], prev = s.length > 1 ? s[s.length - 2] : last;
     return { t: t, last: last.c, prev: prev.c, chg: last.c - prev.c, chgp: pct(prev.c, last.c) };
   });
+  setYtdLabel();
+  }
+  computeStats();
   function findT(k) { for (var i = 0; i < D.tickers.length; i++) { if (key(D.tickers[i].s).toUpperCase() === k.toUpperCase()) return D.tickers[i]; } return null; }
   function ytdUsd(v) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + "$" + Math.abs(v).toFixed(0); }
   function ytdPct(v) { return (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toFixed(2) + "%"; }
-  var lucasYtdLabel = D.lucasYtd ? ytdUsd(D.lucasYtd.usd) + (D.lucasYtd.pct != null ? " \u00b7 " + ytdPct(D.lucasYtd.pct) : "") + " YTD" : "";
+  var lucasYtdLabel;
+  function setYtdLabel() { lucasYtdLabel = D.lucasYtd ? ytdUsd(D.lucasYtd.usd) + (D.lucasYtd.pct != null ? " \u00b7 " + ytdPct(D.lucasYtd.pct) : "") + " YTD" : ""; }
+  setYtdLabel();
   function basisLabel(t, short) { return t.basis === "market" ? "Index close" : t.basis === "real" ? "Grade %" : short ? "Example" : "Example data"; }
 
   // ---------- charts ----------
-  function spark(s, w, h) {
+  // Interactive charts live in charts.js (window.LSXChart). Here: sparklines, tile charts and the mount step.
+  function spark(s, w, h, label) {
     if (s.length < 2) return '<svg width="' + w + '" height="' + h + '"></svg>';
     var vs = s.map(function (p) { return p.c; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs), span = mx - mn || 1;
-    var pts = s.map(function (p, i) { return ((i / (s.length - 1)) * (w - 2) + 1).toFixed(1) + "," + (h - 2 - ((p.c - mn) / span) * (h - 4)).toFixed(1); }).join(" ");
-    return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + C.navy + '" stroke-width="1.2"/></svg>';
+    var up = s[s.length - 1].c >= s[0].c, color = up ? C.green : C.red, pad = 2;
+    var xy = s.map(function (p, i) { return [pad + (i / (s.length - 1)) * (w - 2 * pad), h - pad - ((p.c - mn) / span) * (h - 2 * pad)]; });
+    var pts = xy.map(function (q) { return q[0].toFixed(1) + "," + q[1].toFixed(1); }).join(" ");
+    var area = "M" + xy[0][0].toFixed(1) + "," + (h - pad) + " L" + pts.split(" ").join(" L") + " L" + xy[xy.length - 1][0].toFixed(1) + "," + (h - pad) + " Z";
+    var end = xy[xy.length - 1];
+    return '<svg class="spk" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" role="img" aria-label="' + esc(label || "Trend") + '"><title>' + esc((label || "Trend") + ": " + n2(s[0].c) + " to " + n2(s[s.length - 1].c)) + '</title>' +
+      '<path d="' + area + '" fill="' + color + '" fill-opacity="0.12"/><polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle cx="' + end[0].toFixed(1) + '" cy="' + end[1].toFixed(1) + '" r="2" fill="' + color + '"/></svg>';
   }
   function miniChart(s, color) {
     var W = 300, H = 96, P = 4;
@@ -98,70 +100,92 @@
     var pts = s.map(function (p, i) { return (P + (i / (s.length - 1)) * (W - 2 * P)).toFixed(1) + "," + (P + (1 - (p.c - mn) / span) * (H - 2 * P)).toFixed(1); });
     var line = "M" + pts.join(" L");
     var area = line + " L" + (W - P).toFixed(1) + "," + (H - P) + " L" + P + "," + (H - P) + " Z";
-    return '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + area + '" fill="' + color + '" fill-opacity="0.07"/><path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
+    return '<svg class="spk-wipe" viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-hidden="true"><path d="' + area + '" fill="' + color + '" fill-opacity="0.07"/><path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
   }
-  function xTicks(arr, x, H, B, getD) {
-    var n = arr.length - 1, idxs = [0, Math.round(n * 0.25), Math.round(n * 0.5), Math.round(n * 0.75), n].filter(function (v, i, a) { return a.indexOf(v) === i; });
-    return idxs.map(function (i) {
-      return '<text x="' + x(getD(arr[i])).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? "start" : i === n ? "end" : "middle") + '" fill="' + C.dim + '" font-size="11">' + esc(noYear(shortDate(getD(arr[i])))) + "</text>";
-    }).join("");
-  }
-  function areaChart(s, color) {
-    var W = 820, H = 340, L = 8, R = 60, T = 14, B = 30;
-    if (s.length < 2) { chartCtx = null; return '<div class="empty" style="padding:20px">Not enough sessions in this range.</div>'; }
-    var vs = s.map(function (p) { return p.c; }), mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
-    var pad = (mx - mn || Math.abs(mx) * 0.02 || 1) * 0.1; mn -= pad; mx += pad;
-    var t0 = ts(s[0].d), t1 = ts(s[s.length - 1].d);
-    function x(d) { return L + ((ts(d) - t0) / Math.max(1, t1 - t0)) * (W - L - R); }
-    function y(v) { return T + (1 - (v - mn) / (mx - mn)) * (H - T - B); }
-    var line = s.map(function (p, i) { return (i ? "L" : "M") + x(p.d).toFixed(1) + "," + y(p.c).toFixed(1); }).join(" ");
-    var area = line + " L" + x(s[s.length - 1].d).toFixed(1) + "," + (H - B) + " L" + x(s[0].d).toFixed(1) + "," + (H - B) + " Z";
-    var grid = [0, 1, 2, 3, 4].map(function (k) {
-      var t = mn + ((mx - mn) * k) / 4;
-      return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '" stroke="' + C.line + '"' + (k ? ' stroke-dasharray="2 3"' : "") + '/><text x="' + (W - R + 8) + '" y="' + (y(t) + 4).toFixed(1) + '" fill="' + C.dim + '" font-size="11">' + n2(t) + "</text>";
-    }).join("");
-    chartCtx = { s: s, x: x, y: y, W: W, H: H, T: T, B: B, R: R, color: color };
-    return '<svg id="areachart" class="chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Price chart">' + grid +
-      '<path d="' + area + '" fill="' + color + '" fill-opacity="0.08"/><path d="' + line + '" fill="none" stroke="' + color + '" stroke-width="2"/>' +
-      xTicks(s, x, H, B, function (p) { return p.d; }) + '<g id="hov" pointer-events="none"></g></svg>';
-  }
-  function wireChart() {
-    var svg = document.getElementById("areachart");
-    if (!svg || !chartCtx) return;
-    var c = chartCtx, g = document.getElementById("hov");
-    function move(e) {
-      var r = svg.getBoundingClientRect(), px = ((e.clientX - r.left) / r.width) * c.W, best = 0, bd = Infinity;
-      c.s.forEach(function (p, i) { var dd = Math.abs(c.x(p.d) - px); if (dd < bd) { bd = dd; best = i; } });
-      var hp = c.s[best], hx = c.x(hp.d), bx = Math.min(hx + 8, c.W - c.R - 150), tx = Math.min(hx + 16, c.W - c.R - 142);
-      g.innerHTML = '<line x1="' + hx + '" x2="' + hx + '" y1="' + c.T + '" y2="' + (c.H - c.B) + '" stroke="' + C.dim + '" stroke-dasharray="3 3"/>' +
-        '<circle cx="' + hx + '" cy="' + c.y(hp.c) + '" r="4" fill="' + c.color + '" stroke="' + C.bg + '" stroke-width="2"/>' +
-        '<rect x="' + bx + '" y="' + (c.T + 4) + '" width="146" height="38" rx="4" fill="' + C.bg + '" stroke="' + C.line + '"/>' +
-        '<text x="' + tx + '" y="' + (c.T + 20) + '" fill="' + C.dim + '" font-size="11">' + esc(shortDate(hp.d)) + "</text>" +
-        '<text x="' + tx + '" y="' + (c.T + 35) + '" fill="' + C.text + '" font-size="12" font-weight="600">' + n2(hp.c) + "</text>";
+  function tileSeries(t) { var s = t.series; return t.s === "$LUCAS" && s.length > 1 && s[0].d < "2026-01-01" ? s.slice(1) : s; }
+
+  var QC = null, NC = null, curQuote = null, activeInfo = null, activeTf = null;
+  function destroyCharts() { if (QC) { QC.destroy(); QC = null; } if (NC) { NC.destroy(); NC = null; } }
+  function chartFmt(t) { return t.unit === "pct" ? function (v) { return n2(v) + "%"; } : n2; }
+  function mountAll() {
+    var host = view.querySelector("[data-qchart]");
+    if (host && curQuote && activeInfo) {
+      QC = window.LSXChart.create(host, { series: activeInfo.slice, color: activeInfo.pct >= 0 ? C.green : C.red, fmt: chartFmt(curQuote), height: state.qtab === "chart" ? 420 : null,
+        label: curQuote.name + " price chart", onZoom: function (pts) { updateRangeUI(pts); } });
+      updateRangeUI(null);
     }
-    svg.addEventListener("pointermove", move);
-    svg.addEventListener("pointerdown", move);
-    svg.addEventListener("pointerleave", function () { g.innerHTML = ""; });
+    var nh = view.querySelector("[data-navchart]");
+    if (nh) {
+      var nav = D.fund.nav, be = D.fund.benchmarkEndPct;
+      NC = window.LSXChart.create(nh, { series: nav.map(function (p) { return { d: p.d, c: p.v }; }), extra: nav.map(function (p, i) { return nav[0].v * (1 + (be / 100) * (i / Math.max(1, nav.length - 1))); }),
+        color: C.walnut, zoom: false, height: 280, label: "Fund value vs benchmark, index points", extraLabel: "Joke benchmark" });
+    }
+    animateCounts();
   }
-  function navChart(nav, benchEnd) {
-    var W = 820, H = 280, L = 8, R = 60, T = 14, B = 30;
-    var bench = nav.map(function (p, i) { return { d: p.d, v: nav[0].v * (1 + (benchEnd / 100) * (i / Math.max(1, nav.length - 1))) }; });
-    var all = nav.map(function (p) { return p.v; }).concat(bench.map(function (p) { return p.v; }));
-    var mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn || 1) * 0.08; mn -= pad; mx += pad;
-    var t0 = ts(nav[0].d), t1 = ts(nav[nav.length - 1].d);
-    function x(d) { return L + ((ts(d) - t0) / Math.max(1, t1 - t0)) * (W - L - R); }
-    function y(v) { return T + (1 - (v - mn) / (mx - mn)) * (H - T - B); }
-    function path(s) { return s.map(function (p, i) { return (i ? "L" : "M") + x(p.d).toFixed(1) + "," + y(p.v).toFixed(1); }).join(" "); }
-    var grid = [0, 1, 2, 3, 4].map(function (k) { var t = mn + ((mx - mn) * k) / 4; return '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t).toFixed(1) + '" y2="' + y(t).toFixed(1) + '" stroke="' + C.line + '"/><text x="' + (W - R + 8) + '" y="' + (y(t) + 4).toFixed(1) + '" fill="' + C.dim + '" font-size="11">' + n2(t) + "</text>"; }).join("");
-    var ln = nav[nav.length - 1], bn = bench[bench.length - 1];
-    return '<svg class="chart" style="cursor:default" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Fund value vs benchmark, index points">' + grid +
-      '<path d="' + path(bench) + '" fill="none" stroke="' + C.dim + '" stroke-width="1.5" stroke-dasharray="4 4"/><path d="' + path(nav) + '" fill="none" stroke="' + C.walnut + '" stroke-width="2"/>' +
-      '<text x="' + (x(ln.d) - 4) + '" y="' + (y(ln.v) - 6) + '" text-anchor="end" fill="' + C.text + '" font-size="11">Lucas Capital</text>' +
-      '<text x="' + (x(bn.d) - 4) + '" y="' + (y(bn.v) + 14) + '" text-anchor="end" fill="' + C.dim + '" font-size="11">Avg 17-Year-Old Index (joke benchmark)</text>' +
-      xTicks(nav, x, H, B, function (p) { return p.d; }) + "</svg>";
+  function wireChart() { mountAll(); }
+  function navChart() { return '<div class="navhost" data-navchart></div>'; }
+
+  // Range readouts: the percent is always the first point of the window against the last point of the window.
+  function updateRangeUI(pts) {
+    if (!activeInfo) return;
+    var zoomed = pts && pts.length >= 2 && pts.length !== activeInfo.slice.length;
+    var p = zoomed ? pts : activeInfo.slice, a = p[0], b = p[p.length - 1], chg = b.c - a.c, pc = pct(a.c, b.c);
+    var el = document.getElementById("qrange"), bar = document.getElementById("rangebar");
+    var ytdLbl = !zoomed && curQuote.s === "$LUCAS" && activeInfo.tf === "YTD" && D.lucasYtd;
+    if (el) { el.style.color = col(ytdLbl ? D.lucasYtd.usd : pc); el.textContent = ytdLbl ? ytdUsd(D.lucasYtd.usd) + " YTD" : (zoomed ? "Zoom" : activeInfo.tf) + ": " + arrow(pc) + " " + pctStr(pc); }
+    if (bar) bar.innerHTML = "<span>" + esc(shortDate(a.d)) + " \u2192 " + esc(shortDate(b.d)) + "</span><span>" + n2(a.c) + " \u2192 " + n2(b.c) + '</span><b style="color:' + col(pc) + '">' + arrow(pc) + " " + sgn(chg) + " (" + pctStr(pc) + ")</b>";
+  }
+  function setTf(tf) {
+    if (!curQuote || !QC) return;
+    var info = window.LSXChart.rangeInfo(curQuote.series, tf);
+    if (!info) return;
+    state.tf = tf; activeTf = tf; activeInfo = info;
+    var bs = view.querySelectorAll(".tfs button");
+    for (var i = 0; i < bs.length; i++) { var on = bs[i].getAttribute("data-tf") === tf; bs[i].classList.toggle("on", on); bs[i].setAttribute("aria-pressed", on ? "true" : "false"); }
+    QC.setSeries(info.slice, info.pct >= 0 ? C.green : C.red);
+    updateRangeUI(null);
+  }
+
+  // Prices count to their value and flash green/red: on page load (from the previous close) and on a live data refresh.
+  var REDUCED = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+  var cntMode = "none", liveFrom = {};
+  function prevOf(sym) { var st = statBy(sym); return st ? st.prev : null; }
+  function cnt(sym, to, fmt) {
+    fmt = fmt || "n2";
+    var from = to;
+    if (cntMode === "fresh") { var pv = prevOf(sym); from = fmt === "pct" ? 0 : (pv == null ? to : pv); }
+    else if (cntMode === "live" && liveFrom[sym]) from = fmt === "pct" ? liveFrom[sym].p : liveFrom[sym].c;
+    return '<span class="cnt" data-cnt data-fmt="' + fmt + '" data-to="' + to + '" data-from="' + from + '">' + (fmt === "pct" ? pctStr(to) : n2(to)) + "</span>";
+  }
+  function animateCounts() {
+    var els = view.querySelectorAll("[data-cnt]"), jobs = [], i;
+    for (i = 0; i < els.length; i++) {
+      var el = els[i], to = Number(el.getAttribute("data-to")), from = Number(el.getAttribute("data-from"));
+      if (!isFinite(to) || !isFinite(from) || from === to) continue;
+      jobs.push({ el: el, to: to, from: from, f: el.getAttribute("data-fmt") === "pct" ? pctStr : n2 });
+    }
+    cntMode = "none";
+    if (!jobs.length || REDUCED) return;
+    var t0 = performance.now(), dur = 850;
+    jobs.forEach(function (j) { j.el.textContent = j.f(j.from); j.el.classList.add(j.to > j.from ? "fl-up" : "fl-dn"); });
+    (function step(now) {
+      var k = Math.max(0, Math.min(1, (now - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
+      jobs.forEach(function (j) { j.el.textContent = j.f(k >= 1 ? j.to : j.from + (j.to - j.from) * e); });
+      if (k < 1) requestAnimationFrame(step);
+      else setTimeout(function () { jobs.forEach(function (j) { j.el.classList.remove("fl-up", "fl-dn"); }); }, 600);
+    })(t0);
   }
 
   // ---------- pieces ----------
+  var KIND = { headline: "Headline", index: "Index move", grade: "Graded work", quarter: "Quarter grade", category: "Class averages", ipo: "Listing", example: "Example data" };
+  var KGROUPS = [["", "All"], ["headline", "Headlines"], ["grades", "Grades"], ["index", "Index"], ["example", "Example data"]];
+  function inGroup(n, g) { if (!g) return true; if (g === "grades") return n.k === "grade" || n.k === "quarter" || n.k === "category" || n.k === "ipo"; return n.k === g; }
+  function wireFor(sym) { return (D.wire || []).filter(function (n) { return n.s === sym; }); }
+  function storyHtml(n) {
+    return '<div class="story"><div class="meta"><a href="' + qhref(n.s) + '">' + esc(n.s) + '</a><span class="kind' + (n.ex ? " ex" : "") + '">' + esc(KIND[n.k] || "News") + "</span><span>" + esc(monDay(n.d)) + "</span></div>" +
+      '<div class="hl"><span class="ar" style="color:' + col(n.dir) + '">' + arrow(n.dir) + "</span>" + esc(n.h) + '</div><div class="bd">' + esc(n.b) + "</div></div>";
+  }
+  // The home "Why it moved" feed: only the curated big headlines (D.news).
   function newsFeed(items, title) {
     var shown = items.slice(0, state.news);
     var h = '<div class="h2">' + esc(title) + "</div>";
@@ -171,7 +195,29 @@
         '<div class="hl"><span class="ar" style="color:' + col(n.dir) + '">' + arrow(n.dir) + "</span>" + esc(n.h) + '</div><div class="bd">' + esc(n.b) + "</div></div>";
     }).join("");
     if (items.length > state.news) h += '<button class="linkbtn" data-more="1">More stories</button>';
+    if ((D.wire || []).length > items.length) h += '<a class="linkbtn newslink" href="#/news">All news and updates &rarr;</a>';
     return '<div id="news">' + h + "</div>";
+  }
+  // Paged list of wire items (News tab and News page).
+  function wireList(items, empty) {
+    var limit = Math.max(state.news, 20), shown = items.slice(0, limit), h = "", lastD = "";
+    if (!items.length) return '<div class="empty">' + esc(empty) + "</div>";
+    shown.forEach(function (n) {
+      if (n.d !== lastD) { lastD = n.d; h += '<div class="dayhead">' + esc(shortDate(n.d)) + "</div>"; }
+      h += storyHtml(n);
+    });
+    if (items.length > limit) h += '<button class="linkbtn" data-more="1">Show more (' + (items.length - limit) + " left)</button>";
+    return h;
+  }
+  function renderNews() {
+    var all = D.wire || [], syms = [];
+    D.tickers.forEach(function (t) { if (all.some(function (n) { return n.s === t.s; })) syms.push(t.s); });
+    var items = all.filter(function (n) { return (!state.nf || n.s === state.nf) && inGroup(n, state.nk); });
+    var chips = '<div class="chips" role="group" aria-label="Filter by ticker"><button type="button" data-nf=""' + (!state.nf ? ' class="on"' : "") + ">All tickers</button>" +
+      syms.map(function (s) { return '<button type="button" data-nf="' + esc(s) + '"' + (state.nf === s ? ' class="on"' : "") + ">" + esc(s) + "</button>"; }).join("") + "</div>";
+    var kinds = '<div class="chips" role="group" aria-label="Filter by type">' + KGROUPS.map(function (g) { return '<button type="button" data-nk="' + g[0] + '"' + (state.nk === g[0] ? ' class="on"' : "") + ">" + g[1] + "</button>"; }).join("") + "</div>";
+    return '<div class="stack"><div class="pagehead stacked"><h1>News</h1><p>Every update on the exchange: headlines, graded work, quarter grades and Lucas Portfolio Index moves, built from the real record. ' + items.length + ' stories. Example-data tickers are labeled.</p></div>' +
+      chips + kinds + '<div class="newslist">' + wireList(items, "Nothing matches that filter yet.") + "</div></div>";
   }
   function moverList(title, rows) {
     var body = rows.length ? rows.map(function (x) {
@@ -183,13 +229,13 @@
     var rows = stats.map(function (x) {
       return '<tr class="click" data-href="' + qhref(x.t.s) + '"><td class="l" style="font-weight:700">' + esc(x.t.s) + '</td><td class="l serif">' + esc(x.t.name) +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="' + cls(D.lucasYtd.usd) + '" style="font-size:11.5px;font-weight:700;margin-left:8px;white-space:nowrap">' + lucasYtdLabel + "</span>" : "") +
-        '</td><td style="font-weight:700">' + n2(x.last) + '</td><td class="flat">' + n2(x.prev) + '</td><td class="' + cls(x.chg) + '">' + sgn(x.chg) + '</td><td class="' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) +
-        '</td><td class="c" style="padding:3px 8px">' + spark(x.t.series.slice(-12), 70, 18) + '</td><td class="l small">' + basisLabel(x.t, true) + '</td><td class="c" style="padding:3px 6px">' + obtn("buy", x.t.s) + " " + obtn("sell", x.t.s) + "</td></tr>";
+        '</td><td style="font-weight:700">' + cnt(x.t.s, x.last) + '</td><td class="flat">' + n2(x.prev) + '</td><td class="' + cls(x.chg) + '">' + sgn(x.chg) + '</td><td class="' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + pctStr(x.chgp) +
+        '</td><td class="c" style="padding:3px 8px">' + spark(x.t.series.slice(-30), 84, 24, x.t.s + " trend") + '</td><td class="l small">' + basisLabel(x.t, true) + '</td><td class="c" style="padding:3px 6px">' + obtn("buy", x.t.s) + " " + obtn("sell", x.t.s) + "</td></tr>";
     }).join("");
     rows += D.preIpo.map(function (p) {
       return '<tr><td class="l flat" style="font-weight:700">' + esc(p.s) + '</td><td class="l serif flat">' + esc(p.name) + '</td><td class="flat">&ndash;</td><td></td><td></td><td></td><td></td><td class="l small">Pre-IPO</td><td class="c" style="padding:3px 6px">' + obtn("buy", p.s) + "</td></tr>";
     }).join("");
-    return '<table><thead><tr><th class="l">Symbol</th><th class="l">Name</th><th>Last</th><th>Prev</th><th>Chg</th><th>Chg %</th><th class="c">12 sessions</th><th class="l">Basis</th><th class="c">Order</th></tr></thead><tbody>' + rows + "</tbody></table>";
+    return '<table><thead><tr><th class="l">Symbol</th><th class="l">Name</th><th>Last</th><th>Prev</th><th>Chg</th><th>Chg %</th><th class="c">Trend</th><th class="l">Basis</th><th class="c">Order</th></tr></thead><tbody>' + rows + "</tbody></table>";
   }
 
   // ---------- views ----------
@@ -201,64 +247,127 @@
       var ser = x.t.series[0].d < "2026-01-01" && x.t.s === "$LUCAS" ? x.t.series.slice(1) : x.t.series;
       var up = x.t.series.length > 1 ? ser[ser.length - 1].c >= ser[0].c : true;
       return '<div class="tile"><div class="tile-head"><a class="sym" href="' + qhref(x.t.s) + '"><span class="sym-t">' + esc(x.t.s) + '</span><span class="sym-n">' + esc(x.t.name) + '</span></a><div class="btns">' + obtn("buy", x.t.s) + obtn("sell", x.t.s) + "</div></div>" +
-        '<div class="price-row"><span class="p">' + n2(x.last) + '</span><span class="c ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ")</span>" +
+        '<div class="price-row"><span class="p">' + cnt(x.t.s, x.last) + '</span><span class="c ' + cls(x.chgp) + '">' + arrow(x.chgp) + " " + sgn(x.chg) + " (" + pctStr(x.chgp) + ")</span>" +
         (x.t.s === "$LUCAS" && D.lucasYtd ? '<span class="ytd ' + cls(D.lucasYtd.usd) + '">' + lucasYtdLabel + "</span>" : "") + "</div>" +
-        '<a class="tile-chart" href="' + qhref(x.t.s) + '" aria-label="Open ' + esc(x.t.s) + ' quote">' + miniChart(ser, up ? C.green : C.red) + "</a>" +
+        '<a class="tile-chart" href="' + qhref(x.t.s) + '" data-t="' + esc(x.t.s) + '" aria-label="Open ' + esc(x.t.s) + ' quote">' + miniChart(ser, up ? C.green : C.red) + '<span class="mini-ln" hidden></span><span class="mini-tip" hidden></span></a>' +
         '<div class="tile-foot"><span>' + shortDate(ser[0].d) + "</span><span>" + basisLabel(x.t) + "</span><span>" + shortDate(ser[ser.length - 1].d) + "</span></div></div>";
     }).join("");
     tiles += D.preIpo.map(function (p) {
       return '<div class="tile"><div class="tile-head"><div><span class="sym-t flat">' + esc(p.s) + '</span><span class="sym-n">' + esc(p.name) + "</span></div>" + obtn("buy", p.s) + '</div><div class="pre">Pre-IPO, orders open. Fills at the IPO price once grades post.</div></div>';
     }).join("");
-    return '<div class="pagehead stacked"><h1>Markets</h1><p>Class tickers trade at the real course grade percent. $LUCAS is the Lucas Portfolio Index' + (D.indexLast ? " (last close " + shortDate(D.indexLast) + ")" : "") + ". $LGWW, $EGL, $GOLF and $SNOW use example data.</p></div>" +
+    return '<div class="pagehead stacked"><h1>Markets</h1><p>Class tickers trade at the real course grade percent. $LUCAS is the Lucas Portfolio Index' + (D.indexLast ? " (last close " + shortDate(D.indexLast) + ")" : "") + ". $LGWW, $GOLF and $SNOW use example data.</p></div>" +
       '<div class="lsx-home"><div class="lsx-main"><div class="h2">All tickers</div><div class="lsx-charts">' + tiles + "</div>" +
       '<div style="margin-top:26px"><div class="h2">Market quotes</div><div class="tw">' + quotesTable() + '</div><div class="note">Click any row for the quote page.</div></div>' +
       '<div class="movers">' + moverList("Top gainers", gainers) + moverList("Top losers", losers) + "</div></div>" +
       '<aside class="lsx-side">' + newsFeed(D.news, "Why it moved") + "</aside></div>";
   }
 
+  // ---------- quote stats (all computed from the stored daily closes) ----------
+  function chgHtml(chg, p, dg) { return '<span class="' + cls(p) + '">' + arrow(p) + " " + pctStr(p) + '</span> <span class="sm">(' + sgn(chg, dg == null ? 2 : dg) + ")</span>"; }
+  function dayMoves(s) {
+    var out = [];
+    for (var i = 1; i < s.length; i++) { if ((ts(s[i].d) - ts(s[i - 1].d)) / DAY <= 5) out.push({ d: s[i].d, p: pct(s[i - 1].c, s[i].c) }); }
+    return out;
+  }
+  function marketRows(cur) {
+    var s = cur.series, last = s[s.length - 1], prev = s.length > 1 ? s[s.length - 2] : last, rows = [], LC = window.LSXChart;
+    rows.push(["Previous close", esc(n2(prev.c))]);
+    rows.push(["Day change", chgHtml(last.c - prev.c, pct(prev.c, last.c))]);
+    [["1W", "1-week change"], ["1M", "1-month change"], ["3M", "3-month change"], ["YTD", "Year to date"], ["1Y", "1-year change"]].forEach(function (r) {
+      var inf = LC.rangeInfo(s, r[0]);
+      if (inf) rows.push([r[1] + " (since " + noYear(shortDate(inf.from)) + ")", chgHtml(inf.chg, inf.pct)]);
+    });
+    var yr = LC.rangeSlice(s, "1Y"), win = yr || s, hi = win[0], lo = win[0];
+    win.forEach(function (p) { if (p.c > hi.c) hi = p; if (p.c < lo.c) lo = p; });
+    var since = yr ? "52-week" : "since " + noYear(shortDate(s[0].d));
+    rows.push([yr ? "52-week high (close)" : "High " + since + " (close)", esc(n2(hi.c) + " \u00b7 " + noYear(shortDate(hi.d)))]);
+    rows.push([yr ? "52-week low (close)" : "Low " + since + " (close)", esc(n2(lo.c) + " \u00b7 " + noYear(shortDate(lo.d)))]);
+    rows.push(["Latest vs high", '<span class="' + cls(pct(hi.c, last.c)) + '">' + pctStr(pct(hi.c, last.c)) + "</span>"]);
+    if (cur.s === "$LUCAS") rows.push(["Peak return since " + noYear(shortDate(s[0].d)), '<span class="up">' + pctStr(pct(s[0].c, hi.c)) + "</span>"]);
+    var mv = dayMoves(s);
+    if (mv.length >= 5) {
+      var best = mv[0], worst = mv[0], ups = 0;
+      mv.forEach(function (m) { if (m.p > best.p) best = m; if (m.p < worst.p) worst = m; if (m.p > 0) ups++; });
+      rows.push(["Best day", '<span class="up">' + pctStr(best.p) + "</span> <span class=\"sm\">(" + esc(noYear(shortDate(best.d))) + ")</span>"]);
+      rows.push(["Worst day", '<span class="down">' + pctStr(worst.p) + "</span> <span class=\"sm\">(" + esc(noYear(shortDate(worst.d))) + ")</span>"]);
+      rows.push(["Up days", esc(ups + " of " + mv.length + " (" + Math.round((ups / mv.length) * 100) + "%)")]);
+    }
+    rows.push(["Sessions logged", esc(String(s.length))]);
+    rows.push(["Sector", esc(cur.sector)]);
+    rows.push(["First logged", esc(shortDate(s[0].d))]);
+    return rows;
+  }
+  function classRows(cur) {
+    var s = cur.series, last = s[s.length - 1], dt = cur.detail, q1 = dt.quarters[0].g, q2 = dt.quarters[1].g, tr = dt.trades, rows = [];
+    rows.push(["Course grade (S1)", esc(n2(last.c) + "%")], ["Q1 grade", esc(n2(q1) + "%")], ["Q2 grade (current)", esc(n2(q2) + "%")]);
+    rows.push(["Q2 vs Q1", '<span class="' + cls(q2 - q1) + '">' + sgn(q2 - q1, 1) + " pts</span>"]);
+    rows.push(["Change since Q1", '<span class="' + cls(pct(s[0].c, last.c)) + '">' + pctStr(pct(s[0].c, last.c)) + "</span>"]);
+    rows.push(["Sector", esc(cur.sector)], ["Graded items logged", esc(String(tr.length))]);
+    if (tr.length) {
+      var pcs = tr.map(function (t) { return { n: t.n, d: t.d, p: (t.s / t.m) * 100 }; }), sum = 0, got = 0, tot = 0, above = 0;
+      tr.forEach(function (t) { got += t.s; tot += t.m; });
+      pcs.forEach(function (x) { sum += x.p; if (x.p > last.c) above++; });
+      var best = pcs[0], low = pcs[0];
+      pcs.forEach(function (x) { if (x.p > best.p) best = x; if (x.p < low.p) low = x; });
+      var l3 = pcs.slice(0, 3), a3 = l3.reduce(function (a, x) { return a + x.p; }, 0) / l3.length;
+      rows.push(["Average of logged scores", esc((sum / pcs.length).toFixed(1) + "%")], ["Points earned", esc(((got / tot) * 100).toFixed(1) + "% (" + got + " of " + tot + ")")]);
+      rows.push(["Best score", '<span class="up">' + esc(best.p.toFixed(1) + "%") + '</span> <span class="sm">(' + esc(best.n) + ")</span>"]);
+      rows.push(["Lowest score", '<span class="down">' + esc(low.p.toFixed(1) + "%") + '</span> <span class="sm">(' + esc(low.n) + ")</span>"]);
+      rows.push(["Latest 3 graded, average", esc(a3.toFixed(1) + "%")], ["Scores above course grade", esc(above + " of " + tr.length)]);
+    }
+    return rows;
+  }
+
   function renderQuote(k) {
     var cur = findT(k);
     if (!cur) return '<div class="stack"><h1>Ticker not found</h1><p><a href="#/">Back to Markets</a></p></div>';
-    var cs = cur.series, cLast = cs[cs.length - 1], cPrev = cs.length > 1 ? cs[cs.length - 2] : cLast;
+    var LC = window.LSXChart, cs = cur.series, cLast = cs[cs.length - 1], cPrev = cs.length > 1 ? cs[cs.length - 2] : cLast;
     var cChg = cLast.c - cPrev.c, cPct = pct(cPrev.c, cLast.c);
-    var rs = sliceTF(cs, state.tf), rp = rs.length > 1 ? pct(rs[0].c, rs[rs.length - 1].c) : 0;
-    var lucasYtdShown = cur.s === "$LUCAS" && state.tf === "YTD" && D.lucasYtd;
-    var yr = cs.filter(function (p) { return ts(p.d) >= ts(cLast.d) - 366 * DAY; });
+    var avail = LC.availableRanges(cs);
+    var tf = avail.indexOf(state.tf) >= 0 ? state.tf : avail.indexOf("All") >= 0 ? "All" : avail[0] || null;
+    var info = tf ? LC.rangeInfo(cs, tf) : null;
+    curQuote = cur; activeInfo = info; activeTf = tf;
     var rows;
-    if (cur.unit === "pct" && cur.detail) {
-      rows = [["Course grade", n2(cLast.c) + "%"], ["Q1 grade", n2(cur.detail.quarters[0].g) + "%"], ["Q2 grade (current)", n2(cur.detail.quarters[1].g) + "%"],
-        ["Change since Q1", pctStr(pct(cs[0].c, cLast.c))], ["Sector", cur.sector], ["Graded items logged", String(cur.detail.trades.length)]];
-    } else {
-      rows = [["Previous Close", n2(cPrev.c)], ["Open", n2(cLast.o)], ["Day's Range", n2(cLast.l) + " \u2013 " + n2(cLast.h)],
-        ["Range (period shown)", n2(Math.min.apply(null, yr.map(function (p) { return p.l; }))) + " \u2013 " + n2(Math.max.apply(null, yr.map(function (p) { return p.h; })))],
-        ["Sessions logged", String(cs.length)], ["Since first day", pctStr(pct(cs[0].c, cLast.c))], ["Sector", cur.sector], ["First logged", shortDate(cs[0].d)]];
-    }
+    if (cur.unit === "pct" && cur.detail) rows = classRows(cur);
+    else if (cur.s === "$LGWW") {
+      var yr = cs.filter(function (p) { return ts(p.d) >= ts(cLast.d) - 366 * DAY; });
+      rows = [["Previous Close", esc(n2(cPrev.c))], ["Open", esc(n2(cLast.o))], ["Day's Range", esc(n2(cLast.l) + " \u2013 " + n2(cLast.h))],
+        ["Range (period shown)", esc(n2(Math.min.apply(null, yr.map(function (p) { return p.l; }))) + " \u2013 " + n2(Math.max.apply(null, yr.map(function (p) { return p.h; }))))],
+        ["Sessions logged", esc(String(cs.length))], ["Since first day", esc(pctStr(pct(cs[0].c, cLast.c)))], ["Sector", esc(cur.sector)], ["First logged", esc(shortDate(cs[0].d))]];
+    } else rows = marketRows(cur);
     var h = '<div class="crumb"><a href="#/">Markets</a> &nbsp;/&nbsp; ' + esc(cur.sector) + " &nbsp;/&nbsp; " + esc(cur.s) + "</div>" +
-      '<div class="qhead"><div><h1>' + esc(cur.name) + ' <span class="t">' + esc(cur.s) + '</span></h1><div class="qprice"><span class="p">' + n2(cLast.c) + '</span><span class="c ' + cls(cChg) + '">' + arrow(cChg) + " " + sgn(cChg) + " (" + pctStr(cPct) + ")</span></div>" +
+      '<div class="qhead"><div><h1>' + esc(cur.name) + ' <span class="t">' + esc(cur.s) + '</span></h1><div class="qprice"><span class="p">' + cnt(cur.s, cLast.c) + '</span><span class="c ' + cls(cChg) + '">' + arrow(cChg) + " " + sgn(cChg) + " (" + pctStr(cPct) + ")</span></div>" +
       '<div class="qmeta">As of ' + shortDate(cLast.d) + ". " + (cur.unit === "pct" ? "Course grade percent." : cur.unit === "usd" ? "Lucas Portfolio Index." : "Index points.") + "</div>" +
       (cur.s === "$LUCAS" && D.lucasYtd ? '<div class="mono ' + cls(D.lucasYtd.usd) + '" style="font-size:13px;font-weight:700;margin-top:3px">' + ytdUsd(D.lucasYtd.usd) + " YTD</div>" : "") +
       '<div class="qmeta" style="margin-top:2px">' + esc(cur.note) + "</div></div>" +
-      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + (ACCT ? obtn("short", cur.s, true) : "") + '</div><div class="qrange" style="color:' + col(lucasYtdShown ? D.lucasYtd.usd : rp) + '">' + (lucasYtdShown ? ytdUsd(D.lucasYtd.usd) + " YTD" : state.tf + ": " + arrow(rp) + " " + pctStr(rp)) + "</div></div></div>";
+      '<div class="qside"><div class="btns">' + obtn("buy", cur.s, true) + obtn("sell", cur.s, true) + '</div><div class="qrange" id="qrange"></div></div></div>';
     var qt = state.qtab;
     h += '<div class="qtabs" role="tablist">' + [["summary", "Summary"], ["chart", "Chart"], ["news", "News"]].map(function (t) { return '<button role="tab" data-qtab="' + t[0] + '"' + (qt === t[0] ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + ">" + t[1] + "</button>"; }).join("") + "</div>";
-    var tfsHtml = '<div class="tfs">' + TFS.map(function (t) { return '<button data-tf="' + t + '"' + (t === state.tf ? ' class="on"' : "") + ">" + t + "</button>"; }).join("") + "</div>";
+    var tfsHtml = '<div class="tfs" role="group" aria-label="Chart range">' + avail.map(function (t) { return '<button data-tf="' + t + '" aria-pressed="' + (t === tf ? "true" : "false") + '"' + (t === tf ? ' class="on"' : "") + ">" + t + "</button>"; }).join("") + "</div>";
+    var wf = wireFor(cur.s);
     if (qt === "news") {
-      h += '<div class="qgrid one"><div class="qleft">' + newsFeed(D.news.filter(function (n) { return n.s === cur.s; }), "Latest news on " + cur.s) + "</div></div>";
+      h += '<div class="qgrid one"><div class="qleft"><div class="h2">Latest news on ' + esc(cur.s) + ' <span class="h2-count">' + wf.length + " stories</span></div>" +
+        '<div class="newslist">' + wireList(wf, cur.basis === "example" ? "No real updates logged for this ticker yet. Its prices are example data." : "No news recorded for this ticker yet.") + "</div></div></div>";
       return h;
     }
-    h += '<div class="qgrid"><div class="qleft">' + tfsHtml + areaChart(rs, rp >= 0 ? C.green : C.red);
-    if (qt === "summary") h += '<div class="sechead">Summary</div><div class="kv-grid">' + rows.map(function (r) { return '<div class="kv"><span>' + esc(r[0]) + "</span><span>" + esc(r[1]) + "</span></div>"; }).join("") + "</div>";
+    h += '<div class="qgrid"><div class="qleft">' + (info ? tfsHtml + '<div class="rangebar" id="rangebar"></div><div class="lcwrap" data-qchart></div>' : '<div class="empty" style="padding:20px">Not enough history to draw a chart yet.</div>');
+    if (qt === "summary") {
+      h += '<div class="sechead">Summary</div><div class="kv-grid">' + rows.map(function (r) { return '<div class="kv"><span>' + esc(r[0]) + "</span><span>" + r[1] + "</span></div>"; }).join("") + "</div>";
+      if (cur.basis === "example") h += '<div class="note" style="margin-top:8px">Example data. These stats describe the example series, not real results.</div>';
+    }
     if (qt === "summary" && cur.detail) {
-      h += '<div style="margin-top:22px"><div class="sechead" style="margin-top:0">Last trades (graded work)</div><div class="note" style="margin:2px 0 6px">Real scores. Each row is one graded assignment.</div><div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Assignment</th><th>Score</th><th>%</th></tr></thead><tbody>' +
-        cur.detail.trades.map(function (t) { return '<tr><td class="l">' + esc(noYear(shortDate(t.d))) + '</td><td class="l wrap-ok" style="font-family:var(--serif)">' + esc(t.n) + "</td><td>" + t.s + "/" + t.m + '</td><td style="color:' + col(t.s / t.m - 0.8) + '">' + ((t.s / t.m) * 100).toFixed(1) + "%</td></tr>"; }).join("") + "</tbody></table></div>";
-      if (cur.detail.cats.length) h += '<div style="margin-top:12px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">Q2 category averages</div>' + cur.detail.cats.map(function (c) { return '<div class="kv"><span>' + esc(c.k) + "</span><span>" + n2(c.g) + "%</span></div>"; }).join("") + "</div>";
-      if (cur.detail.pending.length) h += '<div style="margin-top:12px;font-size:13px;color:' + C.dim + '">Upcoming, not yet scored: ' + cur.detail.pending.map(function (p) { return esc(p.n) + " (due " + esc(noYear(shortDate(p.due))) + ")"; }).join("; ") + ".</div>";
+      var dt = cur.detail, cg = cLast.c;
+      h += '<div style="margin-top:22px"><div class="sechead" style="margin-top:0">Recent graded work</div><div class="note" style="margin:2px 0 6px">Real scores as percents. Each row is one graded assignment; the bar is the score.</div>';
+      if (dt.trades.length) {
+        h += '<div class="tw"><table><thead><tr><th class="l">Date</th><th class="l">Assignment</th><th>Score</th><th>%</th><th class="l bh"></th></tr></thead><tbody>' +
+          dt.trades.map(function (t) { var p = (t.s / t.m) * 100; return '<tr><td class="l">' + esc(noYear(shortDate(t.d))) + '</td><td class="l wrap-ok" style="font-family:var(--serif)">' + esc(t.n) + "</td><td>" + t.s + "/" + t.m + '</td><td style="color:' + col(p - 80) + '">' + p.toFixed(1) + '%</td><td class="l bcell"><span class="pbar" title="' + p.toFixed(1) + '%"><i style="width:' + Math.min(100, p).toFixed(1) + "%;background:" + col(p - cg) + '"></i></span></td></tr>'; }).join("") + "</tbody></table></div>";
+      } else h += '<div class="empty">No graded work logged for this class yet.</div>';
+      if (dt.cats.length) h += '<div style="margin-top:12px"><div style="font-size:13px;font-weight:700;margin-bottom:4px">Q2 category averages</div>' + dt.cats.map(function (c) { return '<div class="kv"><span>' + esc(c.k) + "</span><span>" + n2(c.g) + "%</span></div>"; }).join("") + "</div>";
+      if (dt.pending.length) h += '<div style="margin-top:12px;font-size:13px;color:' + C.dim + '">Upcoming, not yet scored: ' + dt.pending.map(function (p) { return esc(p.n) + " (due " + esc(noYear(shortDate(p.due))) + ")"; }).join("; ") + ".</div>";
       h += "</div>";
     }
-    if (qt === "summary" && cur.s === "$EGL") {
-      h += '<div class="eagle" style="margin-top:22px"><div class="sechead" style="margin-top:0">Road to Eagle</div><div class="big">' + D.eagle.daysLeft + ' <i>days left</i></div><div class="bar"><div style="width:' + ((D.eagle.sinceLife / D.eagle.window) * 100) + '%"></div></div><div class="ends"><span>Life Scout \u00b7 Nov 17, 2026</span><span>Deadline \u00b7 Jun 6, 2027</span></div></div>';
-    }
-    h += '</div><div class="qright">' + newsFeed(D.news.filter(function (n) { return n.s === cur.s; }), "Latest news") + "</div></div>";
+    h += '</div><div class="qright"><div class="h2">Latest news</div>' + (wf.length ? wf.slice(0, 5).map(storyHtml).join("") : '<div class="empty">No news recorded for this ticker yet.</div>') +
+      (wf.length > 5 ? '<button class="linkbtn" data-qtab="news">All ' + wf.length + " stories</button>" : "") + "</div></div>";
     return h;
   }
 
@@ -284,7 +393,7 @@
 
   function renderCapital() {
     var f = D.fund, last = f.nav[f.nav.length - 1];
-    var sectors = ["Business", "School", "Scouts", "Hobbies"].map(function (s) { return { label: s, value: f.positions.filter(function (p) { return p.sector === s; }).reduce(function (a, p) { return a + p.weight; }, 0) }; });
+    var sectors = ["Business", "School", "Hobbies"].map(function (s) { return { label: s, value: f.positions.filter(function (p) { return p.sector === s; }).reduce(function (a, p) { return a + p.weight; }, 0) }; });
     var total = sectors.reduce(function (a, p) { return a + p.value; }, 0) || 1;
     var holdings = f.positions.map(function (p) {
       var st = stats.filter(function (x) { return x.t.s === p.s; })[0];
@@ -295,8 +404,8 @@
       '<div class="three"><div><div class="h2">Allocation by sector</div>' + sectors.map(function (p) { return '<div class="alloc"><span>' + p.label + '</span><div class="b"><div style="width:' + ((p.value / total) * 100) + "%;background:" + (SECTOR_COLORS[p.label] || C.dim) + '"></div></div><span class="pc">' + ((p.value / total) * 100).toFixed(1) + "%</span></div>"; }).join("") + "</div>" +
       '<div><div class="h2">Risk stats</div><div class="risk"><span>Sharpe ratio</span><b>' + f.risk.sharpe.toFixed(2) + '</b></div><div class="risk"><span>Volatility (ann.)</span><b>' + f.risk.volatility.toFixed(1) + '%</b></div><div class="risk"><span>Max drawdown</span><b class="down">' + (f.risk.maxDrawdown < 0 ? "\u2212" : "") + Math.abs(f.risk.maxDrawdown).toFixed(1) + '%</b></div><div class="note">Illustrative figures.</div></div>' +
       '<div><div class="h2">Order book</div>' + D.orderBook.map(function (o) { return '<div class="book"><span>' + esc(o.k) + '</span><div class="b"><div style="width:' + o.w + "%;background:" + (o.k === "Confirmed" ? C.navy : o.k === "Pending" ? C.walnut : C.dim) + '"></div></div></div>'; }).join("") + '<div class="note">Relative size only.</div></div></div>' +
-      '<div class="cap-bottom"><div class="cap-chart"><div class="h2">Fund value vs benchmark</div><div class="note cap-note">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
-      '<div class="letter"><h2>Q4 2026 Investor Letter</h2><div class="by">Lucas Giallorati, Fund Manager</div><div class="body"><p>Dear shareholders (yes, that includes the family group chat),</p><p>Lucas Capital wrapped the quarter with its flagship business holding still doing the heavy lifting. The order book has a healthy mix of confirmed work and fresh interest, and management remains cautiously optimistic and fully caffeinated.</p><p>On the Scouts front, the Eagle countdown is ticking, and management plans to use every remaining day wisely.</p><p style="margin:0">School holdings are holding steady. We\'ll report back when the next results come in. As always, past performance is no guarantee of future homework.</p></div></div></div></div>';
+      '<div class="cap-bottom"><div class="cap-chart"><div class="h2">Fund value vs benchmark</div><div class="note cap-note">Index points, based at 100. The "Average 17-Year-Old Index" is a joke benchmark.</div>' + '<div class="legend"><span><i class="lg1"></i>Lucas Capital</span><span><i class="lg2"></i>Avg 17-Year-Old Index (joke benchmark)</span></div>' + navChart(f.nav, f.benchmarkEndPct) + "</div>" +
+      '<div class="letter"><h2>Q4 2026 Investor Letter</h2><div class="by">Lucas Giallorati, Fund Manager</div><div class="body"><p>Dear shareholders (yes, that includes the family group chat),</p><p>Lucas Capital wrapped the quarter with its flagship business holding still doing the heavy lifting. The order book has a healthy mix of confirmed work and fresh interest, and management remains cautiously optimistic and fully caffeinated.</p><p style="margin:0">School holdings are holding steady. We\'ll report back when the next results come in. As always, past performance is no guarantee of future homework.</p></div></div></div></div>';
   }
 
   // ---------- accounts: portfolio, leaderboard, players ----------
@@ -435,33 +544,123 @@
     });
   }
 
+  // ---------- live title, favicon flash and the 10-minute data refresh ----------
+  var curRoute = "home", curSym = null, titleTimer = 0, favEl = document.querySelector('link[rel="icon"]'), favOrig = favEl ? favEl.getAttribute("href") : "";
+  function liveTitle() {
+    var sym = curRoute === "quote" ? curSym : curRoute === "home" ? state.hl : null, st = sym ? statBy(sym) : null;
+    if (!st) return null;
+    return { sym: sym, st: st, base: sym + " " + n2(st.last) + " " + arrow(st.chgp) + " " + pctStr(st.chgp) + " | LSX", flip: (st.chgp >= 0 ? "\u25B2 " : "\u25BC ") + sym + " " + n2(st.last) + " | LSX" };
+  }
+  function dotIcon(color) { return "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#6001d2"/><circle cx="16" cy="16" r="8" fill="' + color + '"/></svg>'); }
+  function applyTitle(flash) {
+    clearInterval(titleTimer);
+    if (favEl && favOrig) favEl.setAttribute("href", favOrig);
+    var lt = liveTitle();
+    if (!lt) return;
+    document.title = lt.base;
+    if (!flash || REDUCED) return;
+    var n = 0, up = flash > 0;
+    lt.flip = (up ? "\u25B2 " : "\u25BC ") + lt.sym + " " + n2(lt.st.last) + " | LSX";
+    if (favEl) favEl.setAttribute("href", dotIcon(up ? "#3ccf6a" : "#ff6b7d"));
+    document.title = lt.flip;
+    titleTimer = setInterval(function () {
+      n++;
+      document.title = n % 2 ? lt.base : lt.flip;
+      if (n >= 7) { clearInterval(titleTimer); document.title = lt.base; if (favEl && favOrig) favEl.setAttribute("href", favOrig); }
+    }, 650);
+  }
+
+  var POLL_MS = 600000, lastPoll = Date.now(), pollBusy = false;
+  function sameData(a, b) { return JSON.stringify(a.tickers.map(function (t) { return [t.s, t.series.length, t.series[t.series.length - 1]]; })) === JSON.stringify(b.tickers.map(function (t) { return [t.s, t.series.length, t.series[t.series.length - 1]]; })) && (a.wire || []).length === (b.wire || []).length && a.asOf === b.asOf; }
+  function applyData(nd) {
+    if (!nd || !nd.tickers || !nd.tickers.length || sameData(D, nd)) return false;
+    var moved = {}, was = {};
+    stats.forEach(function (x) { was[x.t.s] = { c: x.last, p: x.chgp }; });
+    Object.keys(nd).forEach(function (k) { D[k] = nd[k]; });
+    computeStats();
+    stats.forEach(function (x) { if (was[x.t.s] && Math.abs(was[x.t.s].c - x.last) > 0.004) { moved[x.t.s] = x.last > was[x.t.s].c ? 1 : -1; } });
+    liveFrom = {};
+    Object.keys(moved).forEach(function (s) { liveFrom[s] = was[s]; });
+    buildTape();
+    if (/^#\/?(portfolio|leaderboard|player|shares)/.test(location.hash)) return true;
+    route({ live: true });
+    var mine = liveTitle();
+    if (mine && moved[mine.sym]) applyTitle(moved[mine.sym]);
+    return true;
+  }
+  function refreshData() {
+    if (pollBusy || (typeof dlg !== "undefined" && dlg && dlg.open)) return Promise.resolve(false);
+    pollBusy = true; lastPoll = Date.now();
+    return fetch("/data.js?t=" + Date.now(), { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); }).then(function (txt) {
+      var a = txt.indexOf("{"), b = txt.lastIndexOf("}");
+      return applyData(JSON.parse(txt.slice(a, b + 1)));
+    }).catch(function () { return false; }).then(function (v) { pollBusy = false; return v; });
+  }
+  setInterval(function () { if (!document.hidden) refreshData(); }, POLL_MS);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - lastPoll > POLL_MS) refreshData(); });
+  window.__lsxRefresh = refreshData;
+
+  // ---------- tile charts: hover / touch crosshair ----------
+  function miniHide(a) { var ln = a.querySelector(".mini-ln"), tp = a.querySelector(".mini-tip"); if (ln) ln.hidden = true; if (tp) tp.hidden = true; }
+  function miniShow(a, e) {
+    var t = findT(key(a.getAttribute("data-t") || "")); if (!t) return;
+    var s = tileSeries(t), r = a.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / Math.max(1, r.width)));
+    var i = Math.round(f * (s.length - 1)), p = s[i], first = s[0], pc = pct(first.c, p.c);
+    var ln = a.querySelector(".mini-ln"), tp = a.querySelector(".mini-tip"); if (!ln || !tp) return;
+    var lp = ((4 + (i / Math.max(1, s.length - 1)) * 292) / 300) * 100;
+    ln.style.left = lp.toFixed(2) + "%"; ln.hidden = false;
+    tp.innerHTML = "<b>" + esc(noYear(shortDate(p.d))) + "</b> " + n2(p.c) + ' <span style="color:' + col(pc) + '">' + pctStr(pc) + "</span>"; tp.hidden = false;
+    tp.style.left = (lp > 55 ? "auto" : (lp + 3).toFixed(1) + "%"); tp.style.right = (lp > 55 ? (100 - lp + 3).toFixed(1) + "%" : "auto");
+  }
+  var miniDown = null;
+  view.addEventListener("pointerdown", function (e) { var a = e.target.closest && e.target.closest(".tile-chart"); if (a) { miniDown = { x: e.clientX, a: a, moved: false }; if (e.pointerType !== "mouse") miniShow(a, e); } });
+  view.addEventListener("pointermove", function (e) {
+    var a = e.target.closest && e.target.closest(".tile-chart"); if (!a) return;
+    if (miniDown && Math.abs(e.clientX - miniDown.x) > 8) miniDown.moved = true;
+    miniShow(a, e);
+  });
+  view.addEventListener("pointerout", function (e) { var a = e.target.closest && e.target.closest(".tile-chart"); if (a && !(e.relatedTarget && a.contains(e.relatedTarget))) miniHide(a); });
+  view.addEventListener("pointerup", function (e) { if (e.pointerType !== "mouse") { var a = e.target.closest && e.target.closest(".tile-chart"); if (a) setTimeout(function () { miniHide(a); }, 1200); } });
+
   // ---------- router ----------
-  var TITLES = { capital: "Lucas Capital", shares: "Request shares", portfolio: "My portfolio", leaderboard: "Leaderboard", player: "Player" };
-  function route() {
+  var TITLES = { news: "News", capital: "Lucas Capital", shares: "Request shares", portfolio: "My portfolio", leaderboard: "Leaderboard", player: "Player" };
+  function route(o) {
+    o = o || {};
     loadSeq++;
+    destroyCharts(); curQuote = null; activeInfo = null; activeTf = null;
+    cntMode = o.fresh ? "fresh" : o.live ? "live" : "none";
     var hash = location.hash.replace(/^#\/?/, ""), parts = hash.split("/"), r = parts[0], html, nav = "markets";
-    if (r === "quote") { html = renderQuote(decodeURIComponent(parts[1] || "")); }
-    else if (r === "capital") { html = renderCapital(); nav = "capital"; }
-    else if (r === "shares") { html = renderShares(); nav = "shares"; }
-    else if (ACCT && r === "portfolio") { html = renderPortfolio(); nav = "portfolio"; }
-    else if (ACCT && r === "leaderboard") { html = renderLeaderboard(); nav = "leaderboard"; }
-    else if (ACCT && r === "player") { html = renderPlayer(decodeURIComponent(parts[1] || "")); nav = "leaderboard"; }
+    curRoute = "home"; curSym = null;
+    if (r === "quote") { var qt0 = findT(decodeURIComponent(parts[1] || "")); curRoute = "quote"; curSym = qt0 ? qt0.s : null; html = renderQuote(decodeURIComponent(parts[1] || "")); }
+    else if (r === "news") { curRoute = "news"; html = renderNews(); nav = "news"; }
+    else if (r === "capital") { curRoute = "capital"; html = renderCapital(); nav = "capital"; }
+    else if (r === "shares") { curRoute = "shares"; html = renderShares(); nav = "shares"; }
+    else if (ACCT && r === "portfolio") { curRoute = "portfolio"; html = renderPortfolio(); nav = "portfolio"; }
+    else if (ACCT && r === "leaderboard") { curRoute = "leaderboard"; html = renderLeaderboard(); nav = "leaderboard"; }
+    else if (ACCT && r === "player") { curRoute = "player"; html = renderPlayer(decodeURIComponent(parts[1] || "")); nav = "leaderboard"; }
     else { html = renderHome(); }
     view.innerHTML = html;
     var links = document.querySelectorAll(".nav a");
     for (var i = 0; i < links.length; i++) { if (links[i].getAttribute("data-nav") === nav) links[i].setAttribute("aria-current", "page"); else links[i].removeAttribute("aria-current"); }
     var t = r === "quote" ? findT(decodeURIComponent(parts[1] || "")) : null;
     document.title = (t ? t.s + " " + t.name + " · " : TITLES[r] && (ACCT || !/portfolio|leaderboard|player/.test(r)) ? TITLES[r] + " · " : "") + "LSX · Lucas Stock Exchange";
-    wireChart();
+    mountAll();
+    if (!o.live) applyTitle();
   }
-  window.addEventListener("hashchange", function () { state.news = 12; state.qtab = "summary"; route(); window.scrollTo(0, 0); });
+  window.addEventListener("hashchange", function () { state.news = 12; state.qtab = "summary"; route({ fresh: true }); window.scrollTo(0, 0); });
 
   view.addEventListener("click", function (e) {
     var el = e.target;
     var qtb = el.closest && el.closest("[data-qtab]");
     if (qtb) { state.qtab = qtb.getAttribute("data-qtab"); route(); return; }
     var tfb = el.closest && el.closest("[data-tf]");
-    if (tfb) { state.tf = tfb.getAttribute("data-tf"); route(); return; }
+    if (tfb) { setTf(tfb.getAttribute("data-tf")); return; }
+    var nfb = el.closest && el.closest("[data-nf]");
+    if (nfb) { state.nf = nfb.getAttribute("data-nf"); state.news = 20; route(); return; }
+    var nkb = el.closest && el.closest("[data-nk]");
+    if (nkb) { state.nk = nkb.getAttribute("data-nk"); state.news = 20; route(); return; }
+    var tcl = el.closest && el.closest(".tile-chart");
+    if (tcl && miniDown && miniDown.moved) { e.preventDefault(); miniDown = null; return; }
     if (el.closest && el.closest("[data-more]")) { state.news += 20; route(); return; }
     var cb = el.closest && el.closest("[data-cancel]");
     if (cb) {
@@ -721,5 +920,5 @@
   q.addEventListener("keydown", function (e) { if (e.key === "Escape" || e.key === "Enter") { closeSearch(); q.blur(); } });
   document.addEventListener("click", function (e) { if (!e.target.closest(".search")) results.hidden = true; });
 
-  route();
+  route({ fresh: true });
 })();
