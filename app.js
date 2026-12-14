@@ -466,6 +466,30 @@
       (withCancel ? '<td class="c"><button type="button" class="linkbtn sm" data-cancel="' + o.id + '">Cancel</button></td>' : "") + "</tr>";
   }
 
+  // Day's gain: the last price move on the shares you held before it, plus what your trades
+  // since then have made. A trade that filled when the newest price arrived (or later) was
+  // already at the new price, so it did not earn the move. For each such fill, take back
+  // shares x (fill price - previous close). Buys and covers add shares, sells and shorts remove them.
+  function dayGain(hs, os, pm) {
+    var held = {}, g = 0;
+    hs.forEach(function (h) { held[h.symbol] = Number(h.shares); });
+    // Include stocks sold out of completely since the last move: selling locked in part of it.
+    os.forEach(function (o) { if (o.status === "filled" && !(o.symbol in held)) held[o.symbol] = 0; });
+    Object.keys(held).forEach(function (sym) {
+      var st = statBy(sym), pr = pm[sym];
+      if (!st) return;
+      g += st.chg * held[sym];
+      if (!pr || !pr.updated_at) return;
+      var since = Date.parse(pr.updated_at);
+      os.forEach(function (o) {
+        if (o.status !== "filled" || o.symbol !== sym || !o.filled_at || Date.parse(o.filled_at) < since) return;
+        var q = Number(o.filled_shares) * (o.side === "buy" || o.side === "cover" ? 1 : -1);
+        g -= q * (Number(o.fill_price) - st.prev);
+      });
+    });
+    return Math.round(g * 100) / 100;
+  }
+
   function renderPortfolio() {
     if (!ACCT.user()) return signInCard("Your portfolio", "Sign in to get your starting cash, trade every LSX ticker and race your friends up the leaderboard.");
     return asyncView(function () {
@@ -475,7 +499,7 @@
         if (!p) return errorBox("No account was found for this sign-in. Sign out and sign in again.");
         var invested = hs.reduce(function (a, h) { return a + (pm[h.symbol] ? pm[h.symbol].price * h.shares : 0); }, 0);
         var owed = hs.reduce(function (a, h) { return a + (h.shares < 0 && pm[h.symbol] ? -pm[h.symbol].price * h.shares : 0); }, 0);
-        var day = hs.reduce(function (a, h) { var st = statBy(h.symbol); return a + (st ? st.chg * h.shares : 0); }, 0);
+        var day = dayGain(hs, os, pm);
         var total = Number(p.cash) + invested, gain = total - Number(p.start_cash);
         var pending = os.filter(function (o) { return o.status === "pending"; });
         var reserved = pending.filter(function (o) { return o.side === "buy" || o.side === "short"; }).reduce(function (a, o) { return a + o.shares * o.placed_price * (o.side === "short" ? 0.5 : 1); }, 0);
