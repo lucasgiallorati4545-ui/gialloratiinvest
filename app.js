@@ -599,6 +599,15 @@
   setInterval(function () { if (!document.hidden) refreshData(); }, POLL_MS);
   document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - lastPoll > POLL_MS) refreshData(); });
   window.__lsxRefresh = refreshData;
+  // Keep My portfolio current: re-read orders, holdings and cash every minute and when the tab comes back,
+  // so a filled or cancelled order never sits as "Pending" on a page left open.
+  function refreshPortfolio() {
+    if (curRoute !== "portfolio" || document.hidden || (typeof dlg !== "undefined" && dlg && dlg.open)) return;
+    var f = view.querySelector("[data-rename-form]"); if (f && !f.hidden) return;
+    renderPortfolio();
+  }
+  setInterval(refreshPortfolio, 60000);
+  document.addEventListener("visibilitychange", refreshPortfolio);
 
   // ---------- tile charts: hover / touch crosshair ----------
   function miniHide(a) { var ln = a.querySelector(".mini-ln"), tp = a.querySelector(".mini-tip"); if (ln) ln.hidden = true; if (tp) tp.hidden = true; }
